@@ -46,8 +46,35 @@ export const useSideMenuStyles = makeStyles({
     overscrollBehavior: "contain" as const,
   },
   bottomListItem: {
-    marginTop: "auto !important",
     borderTop: "1px solid var(--color-border-subtle)",
+  },
+  menuItemContainer: {
+    display: "block",
+    flex: "0 0 auto",
+    listStyle: "none",
+  },
+  bottomMenuItem: {
+    marginTop: "auto !important",
+  },
+  nestedList: {
+    display: "block !important",
+    height: "auto !important",
+    padding: "3px 0 5px !important",
+    overflow: "visible !important",
+  },
+  nestedListItemButton: {
+    minHeight: "42px !important",
+    borderRadius: "10px !important",
+    "& $listItemText .MuiListItemText-primary": {
+      fontSize: "0.88rem",
+      fontWeight: 650,
+    },
+  },
+  expandIcon: {
+    flexShrink: 0,
+    marginInlineStart: 4,
+    color: "var(--color-text-secondary)",
+    fontSize: "1.15rem !important",
   },
   collapsedList: {
     padding: "14px 8px calc(env(safe-area-inset-bottom, 0px) + 16px)",

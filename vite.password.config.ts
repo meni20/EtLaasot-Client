@@ -10,6 +10,7 @@ export default mergeConfig(base, {
     ),
     "import.meta.env.VITE_VOLUNTEER_REGISTRATION_ENABLED":
       JSON.stringify("true"),
+    "import.meta.env.VITE_WEBAUTHN_ENABLED": JSON.stringify("true"),
     "import.meta.env.VITE_SERVER_URL": JSON.stringify("http://127.0.0.1:5194"),
     "import.meta.env.VITE_PARENT_REGISTRATION_API_URL": JSON.stringify(
       "http://127.0.0.1:5194",

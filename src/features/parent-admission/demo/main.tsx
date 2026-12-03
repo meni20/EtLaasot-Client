@@ -53,6 +53,7 @@ function Harness() {
     loading: false,
     isSuperAdmin: superAdmin,
     login: async () => setPasswordRequired(true),
+    loginWithPasskey: async () => setPasswordRequired(true),
     changePassword: async () => setPasswordRequired(false),
     logout: () => {},
   };

@@ -16,6 +16,7 @@ import {
 import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import EditOutlined from "@mui/icons-material/EditOutlined";
+import FingerprintOutlinedIcon from "@mui/icons-material/FingerprintOutlined";
 import { useAuth } from "../../contexts/useAuth";
 import { useStyles } from "../../pages/Mobile/LoginPage/Login.styles";
 import { isValidIsraeliId } from "../../utils/data.utillity";
@@ -25,6 +26,7 @@ import {
   createApplicantClient,
   setPendingApplicantId,
 } from "./api";
+import { passkeysSupported } from "../../services/passkey.service";
 
 export function TwoStepLogin(props: {
   identify?: (id: string) => Promise<{ next: "PASSWORD" | "REGISTER" }>;
@@ -41,7 +43,7 @@ function LegacyTwoStepLogin({
   identify?: (id: string) => Promise<{ next: "PASSWORD" | "REGISTER" }>;
 }) {
   const styles = useStyles(),
-    { login } = useAuth(),
+    { login, loginWithPasskey } = useAuth(),
     navigate = useNavigate();
   const [identifier, setIdentifier] = useState(""),
     [password, setPassword] = useState("");
@@ -84,6 +86,22 @@ function LegacyTwoStepLogin({
     setVisible(false);
     setStep("ID");
     setError("");
+  };
+  const authenticateWithPasskey = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await loginWithPasskey(identifier);
+    } catch (caught) {
+      setError(
+        caught instanceof DOMException && caught.name === "NotAllowedError"
+          ? "האימות הביומטרי בוטל. אפשר להמשיך עם הסיסמה."
+          : "לא נמצא מפתח גישה מתאים. אפשר להמשיך עם הסיסמה.",
+      );
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <Box className={styles.container} dir="rtl">
@@ -149,6 +167,18 @@ function LegacyTwoStepLogin({
             }}
           />
           {step === "PASSWORD" && (
+            <>
+            {passkeysSupported() && (
+              <Button
+                type="button"
+                variant="outlined"
+                startIcon={<FingerprintOutlinedIcon />}
+                disabled={busy}
+                onClick={() => void authenticateWithPasskey()}
+              >
+                כניסה ביומטרית
+              </Button>
+            )}
             <TextField
               autoFocus
               fullWidth
@@ -170,6 +200,7 @@ function LegacyTwoStepLogin({
                 ),
               }}
             />
+            </>
           )}
           {step === "REGISTER" ? (
             <>

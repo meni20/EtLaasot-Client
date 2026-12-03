@@ -18,6 +18,7 @@ import { prefixer } from "stylis";
 import rtlPlugin from "stylis-plugin-rtl";
 import { PwaInstallProvider } from "./contexts/PwaInstallProvider";
 import { PwaInstallationTracker } from "./components/PwaInstallationTracker/PwaInstallationTracker";
+import { PasskeyEnrollmentPrompt } from "./components/PasskeySettings/PasskeyEnrollmentPrompt";
 
 const rtlCache = createCache({
   key: "etlaasot-rtl",
@@ -40,6 +41,7 @@ const App: React.FC = () => (
                 <CacheProvider value={rtlCache}>
                   <ThemeProvider theme={theme}>
                     <CssBaseline />
+                    <PasskeyEnrollmentPrompt />
                     <AppRouter />
                   </ThemeProvider>
                 </CacheProvider>

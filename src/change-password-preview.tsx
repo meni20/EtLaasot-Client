@@ -13,7 +13,7 @@ const cache = createCache({ key: "preview-rtl", stylisPlugins: [prefixer, rtlPlu
 const auth: IAuthContext = {
   sessionId: 1, user: null, token: null, isAuthenticated: true,
   mustChangePassword: false, loading: false, isSuperAdmin: true,
-  login: async () => {}, changePassword: async () => {}, logout: () => {},
+  login: async () => {}, loginWithPasskey: async () => {}, changePassword: async () => {}, logout: () => {},
 };
 
 createRoot(document.getElementById("root")!).render(

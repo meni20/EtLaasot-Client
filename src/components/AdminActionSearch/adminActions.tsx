@@ -6,7 +6,10 @@ import LockResetRoundedIcon from "@mui/icons-material/LockResetRounded";
 import PersonAddAltOutlinedIcon from "@mui/icons-material/PersonAddAltOutlined";
 import PersonOutlineRoundedIcon from "@mui/icons-material/PersonOutlineRounded";
 import { AUTH_ROLES } from "../../constants/auth.const";
-import { menuItems } from "../SideMenu/SideMenu.constants";
+import {
+  flattenMenuItems,
+  menuItems,
+} from "../SideMenu/SideMenu.constants";
 import type { AdminSearchAction } from "./adminActionSearch.types";
 
 const ADMIN_ROLE_IDS = [
@@ -26,7 +29,9 @@ const navigationAliases: Record<string, string[]> = {
   "/settings": ["הגדרה", "הגדרות", "חשבון"],
 };
 
-const navigationActions: AdminSearchAction[] = menuItems.map((item) => ({
+const navigationActions: AdminSearchAction[] = flattenMenuItems(menuItems)
+  .filter((item): item is typeof item & { path: string } => Boolean(item.path))
+  .map((item) => ({
   id: `navigate:${item.path}`,
   type: "navigate" as const,
   label: item.label,
@@ -35,7 +40,7 @@ const navigationActions: AdminSearchAction[] = menuItems.map((item) => ({
   path: item.path,
   allowedRoles: item.allowedRoles ?? ADMIN_ROLE_IDS,
   description: "מעבר לעמוד",
-}));
+  }));
 
 export const STATIC_ADMIN_ACTIONS: AdminSearchAction[] = [
   ...navigationActions,

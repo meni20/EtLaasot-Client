@@ -1,5 +1,6 @@
 import type { AxiosInstance } from "axios";
 import { createServerAxiosInstance } from "../config/axiosInstance";
+import { passkeyService } from "./passkey.service";
 
 export class AuthService {
   private api: AxiosInstance;
@@ -15,6 +16,10 @@ export class AuthService {
     });
 
     return res.data;
+  }
+
+  public async loginWithPasskey(identifier: string) {
+    return passkeyService.authenticate(identifier);
   }
 
   public async changePassword(payload: {

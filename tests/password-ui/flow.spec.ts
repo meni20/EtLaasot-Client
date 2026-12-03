@@ -321,6 +321,16 @@ test("existing account preserves regular password-change navigation", async ({
     false,
   );
 });
+test("existing account keeps password and offers passkey after national ID", async ({
+  page,
+}) => {
+  await mock(page, { known: "account" });
+  await page.goto("/password-demo.html");
+  await enterId(page);
+  await expect(page.getByRole("button", { name: "כניסה ביומטרית" })).toBeVisible();
+  await expect(page.getByLabel(/^סיסמה\s*\*?$/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "המשך", exact: true })).toBeVisible();
+});
 test("legacy recovery is available explicitly and cannot start a new code-based registration", async ({
   page,
 }) => {

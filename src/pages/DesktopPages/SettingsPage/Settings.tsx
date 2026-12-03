@@ -30,6 +30,7 @@ import { useBranch } from "../../../contexts/useBranch";
 import { usePwaInstall } from "../../../contexts/PwaInstallContext";
 import { version as appVersion } from "../../../../package.json";
 import { useSettingsStyles } from "./Settings.styles";
+import { PasskeySettings } from "../../../components/PasskeySettings/PasskeySettings";
 
 export const SettingsPage: React.FC = () => {
   const classes = useSettingsStyles();
@@ -92,6 +93,12 @@ export const SettingsPage: React.FC = () => {
 
           <SettingsSection id="notifications" title="התראות" classes={classes}>
             <PushNotificationSettings allowSelfTest />
+          </SettingsSection>
+
+          <SettingsSection id="security" title="אבטחה וכניסה" classes={classes}>
+            <Box sx={{ p: 1.5 }}>
+              <PasskeySettings compact />
+            </Box>
           </SettingsSection>
 
           <SettingsSection id="help" title="עזרה ומשוב" classes={classes}>

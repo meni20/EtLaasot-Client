@@ -73,6 +73,33 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
       setSessionId((value) => value + 1);
       setUser(currentUser);
       setToken((currentToken) => currentToken ?? "cookie");
+      if (
+        !currentUser.mustChangePassword &&
+        currentUser.roles.some(
+          (role: { roleId: number }) => role.roleId === 1 || role.roleId === 2,
+        )
+      ) {
+        sessionStorage.setItem("offer-passkey-enrollment", "1");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const loginWithPasskey = useCallback(async (identifier: string) => {
+    try {
+      const data = await authService.loginWithPasskey(identifier);
+      const accessToken =
+        typeof data?.token === "string" && data.token ? data.token : null;
+      if (accessToken) {
+        persistToken(accessToken);
+        setToken(accessToken);
+      }
+      setLoading(true);
+      const currentUser = await authService.getMe();
+      setSessionId((value) => value + 1);
+      setUser(currentUser);
+      setToken((currentToken) => currentToken ?? "cookie");
     } finally {
       setLoading(false);
     }
@@ -117,6 +144,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
         mustChangePassword: Boolean(user?.mustChangePassword),
         loading,
         login,
+        loginWithPasskey,
         changePassword,
         logout,
         isSuperAdmin,

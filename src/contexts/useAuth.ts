@@ -16,6 +16,7 @@ export interface IAuthContext {
     mustChangePassword: boolean;
     loading: boolean;
     login: (identifier: string, password: string) => Promise<void>;
+    loginWithPasskey: (identifier: string) => Promise<void>;
     changePassword: (payload: {
         currentPassword: string;
         newPassword: string;

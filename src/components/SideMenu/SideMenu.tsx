@@ -1,4 +1,8 @@
+import { useEffect, useMemo, useState } from "react";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {
+  Collapse,
   Drawer,
   List,
   ListItemButton,
@@ -7,10 +11,46 @@ import {
   Tooltip,
 } from "@mui/material";
 import { useLocation, useNavigate } from "react-router-dom";
-import { menuItems } from "./SideMenu.constants";
+import { menuItems, type MenuItem } from "./SideMenu.constants";
 import { useSideMenuStyles } from "./SIdeMenu.styles";
 import { type SideMenuProps } from "./SideMenu.interface";
 import { useAuth } from "../../contexts/useAuth";
+import { useBranch } from "../../contexts/useBranch";
+
+const routeIsActive = (pathname: string, path?: string) => {
+  if (!path) return false;
+  if (path === "/dashboard") return pathname === "/" || pathname === path;
+  return pathname === path || pathname.startsWith(`${path}/`);
+};
+
+const itemIsActive = (pathname: string, item: MenuItem): boolean =>
+  routeIsActive(pathname, item.path) ||
+  (item.children?.some((child) => itemIsActive(pathname, child)) ?? false);
+
+const visibleItems = (
+  items: MenuItem[],
+  roleIds: number[],
+  branchId: string | null,
+): MenuItem[] =>
+  items.flatMap((item) => {
+    const allowedByRole =
+      !item.allowedRoles || item.allowedRoles.some((id) => roleIds.includes(id));
+    const allowedByBranch =
+      !item.branchIds || (!!branchId && item.branchIds.includes(branchId));
+    if (!allowedByRole || !allowedByBranch) return [];
+
+    const children = visibleItems(item.children ?? [], roleIds, branchId);
+    if (item.children && children.length === 0 && !item.path) return [];
+    return [{ ...item, children }];
+  });
+
+const activeParentIds = (pathname: string, items: MenuItem[]): string[] =>
+  items.flatMap((item) => {
+    const childIds = activeParentIds(pathname, item.children ?? []);
+    const containsActiveChild =
+      item.children?.some((child) => itemIsActive(pathname, child)) ?? false;
+    return containsActiveChild ? [item.id, ...childIds] : childIds;
+  });
 
 export const SideMenu: React.FC<SideMenuProps> = ({
   open,
@@ -21,21 +61,97 @@ export const SideMenu: React.FC<SideMenuProps> = ({
   const location = useLocation();
   const classes = useSideMenuStyles();
   const { user } = useAuth();
+  const { activeBranch } = useBranch();
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const collapsed = persistent && !open;
   const drawerOpen = persistent || open;
-  const userRoleIds = user?.roles?.map((role) => role.roleId) ?? [];
-  const visibleMenuItems = menuItems.filter(
-    (item) =>
-      !item.allowedRoles ||
-      item.allowedRoles.some((roleId) => userRoleIds.includes(roleId)),
+  const userRoleIds = useMemo(
+    () => user?.roles?.map((role) => role.roleId) ?? [],
+    [user?.roles],
+  );
+  const filteredItems = useMemo(
+    () => visibleItems(menuItems, userRoleIds, activeBranch),
+    [activeBranch, userRoleIds],
   );
 
-  const isActiveRoute = (path: string) => {
-    if (path === "/dashboard") {
-      return location.pathname === "/" || location.pathname === "/dashboard";
-    }
+  useEffect(() => {
+    const parents = activeParentIds(location.pathname, filteredItems);
+    if (parents.length === 0) return;
+    setExpandedIds((current) => new Set([...current, ...parents]));
+  }, [filteredItems, location.pathname]);
 
-    return location.pathname === path || location.pathname.startsWith(`${path}/`);
+  const toggleExpanded = (id: string) => {
+    setExpandedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const renderItem = (item: MenuItem, depth = 0): React.ReactNode => {
+    const hasChildren = !!item.children?.length;
+    const isExpanded = expandedIds.has(item.id);
+    const isActive = itemIsActive(location.pathname, item);
+    const button = (
+      <ListItemButton
+        className={`${classes.listItemButton} ${
+          isActive ? classes.activeListItem : ""
+        } ${collapsed ? classes.collapsedListItemButton : ""} ${
+          item.anchoredToBottom ? classes.bottomListItem : ""
+        } ${depth > 0 ? classes.nestedListItemButton : ""}`}
+        sx={!collapsed && depth > 0 ? { paddingInlineStart: `${14 + depth * 18}px` } : undefined}
+        selected={isActive}
+        aria-label={item.label}
+        aria-current={item.path && routeIsActive(location.pathname, item.path) ? "page" : undefined}
+        aria-expanded={hasChildren ? isExpanded : undefined}
+        onClick={() => {
+          if (hasChildren) {
+            toggleExpanded(item.id);
+            return;
+          }
+          if (item.path) navigate(item.path);
+          if (!persistent) onClose();
+        }}
+      >
+        <ListItemIcon
+          className={`${classes.listItemIcon} ${
+            collapsed ? classes.collapsedListItemIcon : ""
+          }`}
+        >
+          {item.icon}
+        </ListItemIcon>
+        <ListItemText
+          primary={item.label}
+          className={`${classes.listItemText} ${
+            collapsed ? classes.collapsedListItemText : ""
+          }`}
+        />
+        {hasChildren && !collapsed && (
+          isExpanded ? <ExpandLessIcon className={classes.expandIcon} /> : <ExpandMoreIcon className={classes.expandIcon} />
+        )}
+      </ListItemButton>
+    );
+
+    return (
+      <li
+        key={item.id}
+        className={`${classes.menuItemContainer} ${
+          item.anchoredToBottom ? classes.bottomMenuItem : ""
+        }`}
+      >
+        <Tooltip title={collapsed ? item.label : ""} placement="left">
+          {button}
+        </Tooltip>
+        {hasChildren && !collapsed && (
+          <Collapse in={isExpanded} timeout="auto" unmountOnExit>
+            <List component="ul" disablePadding className={classes.nestedList}>
+              {item.children!.map((child) => renderItem(child, depth + 1))}
+            </List>
+          </Collapse>
+        )}
+      </li>
+    );
   };
 
   return (
@@ -59,48 +175,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
         aria-label="עמודי המערכת"
         className={`${classes.list} ${collapsed ? classes.collapsedList : ""}`}
       >
-        {visibleMenuItems.map((item) => {
-          const isActive = isActiveRoute(item.path);
-
-          return (
-            <Tooltip
-              key={item.path}
-              title={collapsed ? item.label : ""}
-              placement="left"
-            >
-            <ListItemButton
-              className={`${classes.listItemButton} ${
-                isActive ? classes.activeListItem : ""
-              } ${collapsed ? classes.collapsedListItemButton : ""} ${
-                item.anchoredToBottom ? classes.bottomListItem : ""
-              }`}
-              selected={isActive}
-              aria-label={item.label}
-              aria-current={isActive ? "page" : undefined}
-              onClick={() => {
-                navigate(item.path);
-                if (!persistent) {
-                  onClose();
-                }
-              }}
-            >
-              <ListItemIcon
-                className={`${classes.listItemIcon} ${
-                  collapsed ? classes.collapsedListItemIcon : ""
-                }`}
-              >
-                {item.icon}
-              </ListItemIcon>
-              <ListItemText
-                primary={item.label}
-                className={`${classes.listItemText} ${
-                  collapsed ? classes.collapsedListItemText : ""
-                }`}
-              />
-            </ListItemButton>
-            </Tooltip>
-          );
-        })}
+        {filteredItems.map((item) => renderItem(item))}
       </List>
     </Drawer>
   );

@@ -62,6 +62,7 @@ import {
 import { useStyles } from "./Profile.styles";
 import type { IMentorAssignment } from "../../../interfaces/event.interface";
 import type { ShirtSize } from "../../../interfaces/user.interface";
+import { PasskeySettings } from "../../../components/PasskeySettings/PasskeySettings";
 
 const ROLE_LABELS: Record<number, string> = {
   [AUTH_ROLES.SUPER_ADMIN.id]: "מנהל על",
@@ -470,6 +471,14 @@ export const ProfilePage: React.FC = () => {
 
       <Box component="section" aria-label="התראות">
         <PushNotificationSettings variant="mobile" />
+      </Box>
+
+      <Box
+        component="section"
+        aria-label="אבטחה וכניסה"
+        sx={{ mb: 2, p: 2, borderRadius: 3, bgcolor: "var(--color-surface, #fff)", border: "1px solid var(--color-border-subtle)" }}
+      >
+        <PasskeySettings />
       </Box>
 
       <Box className={styles.installAction}>

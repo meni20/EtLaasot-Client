@@ -57,6 +57,11 @@ const FilesPage = lazy(() =>
     default: module.FilesPage,
   })),
 );
+const AdministrativePlaceholderPage = lazy(() =>
+  import(
+    "../pages/DesktopPages/AdministrativePlaceholderPage/AdministrativePlaceholderPage"
+  ).then((module) => ({ default: module.AdministrativePlaceholderPage })),
+);
 const HomeMobile = lazy(() =>
   import("../pages/Mobile/HomePage/HomeMobile").then((module) => ({
     default: module.HomeMobile,
@@ -108,6 +113,30 @@ export interface AppRoute {
   allowedRoles?: number[];
 }
 
+const ADMIN_ROLE_IDS = [AUTH_ROLES.SUPER_ADMIN.id, AUTH_ROLES.BRANCH_ADMIN.id];
+
+const placeholderRoutes: Array<{
+  path: string;
+  title: string;
+  parents?: string[];
+}> = [
+  { path: "/administration/archive", title: "ארכיון" },
+  { path: "/administration/incident-reports", title: "דוחות אירוע" },
+  { path: "/administration/price-quotes", title: "הצעות מחיר" },
+  { path: "/administration/publication-materials", title: "חומרים לפרסום" },
+  { path: "/administration/forms-and-procedures", title: "טפסי עמותה ונהלים" },
+  { path: "/administration/food-baskets-and-vouchers", title: "סלי מזון ותווי קנייה" },
+  { path: "/administration/activities/recurring/monday-playroom", title: "משחקיית שני", parents: ["פעילויות", "פעילויות קבועות"] },
+  { path: "/administration/activities/recurring/wednesday-playroom", title: "משחקיית רביעי", parents: ["פעילויות", "פעילויות קבועות"] },
+  { path: "/administration/activities/recurring/home-mentoring", title: "חונכויות בית", parents: ["פעילויות", "פעילויות קבועות"] },
+  { path: "/administration/general-procurement", title: "גיוס ציוד וספקים כללי" },
+  { path: "/administration/budget/suppliers-and-in-kind", title: "ספקים ושווה כסף", parents: ["תקציב"] },
+  { path: "/administration/budget/petty-cash", title: "קופה קטנה", parents: ["תקציב"] },
+  { path: "/administration/budget/annual", title: "תקציב שנתי", parents: ["תקציב"] },
+  { path: "/administration/budget/in-kind", title: "שווה כסף", parents: ["תקציב"] },
+  { path: "/administration/annual-activity-rates", title: "תעריפי פעילות שנתית" },
+];
+
 export const DESKTOP_ROUTES: AppRoute[] = [
   ...(import.meta.env.VITE_APPLICANT_REGISTRATION_ENABLED === "true"
     ? [
@@ -156,6 +185,16 @@ export const DESKTOP_ROUTES: AppRoute[] = [
     element: <SettingsPage />,
     allowedRoles: [AUTH_ROLES.SUPER_ADMIN.id, AUTH_ROLES.BRANCH_ADMIN.id],
   },
+  ...placeholderRoutes.map(({ path, title, parents = [] }) => ({
+    path,
+    element: (
+      <AdministrativePlaceholderPage
+        title={title}
+        breadcrumbs={[...parents, title].map((label) => ({ label }))}
+      />
+    ),
+    allowedRoles: ADMIN_ROLE_IDS,
+  })),
 ];
 
 export const MOBILE_ROUTES: AppRoute[] = [

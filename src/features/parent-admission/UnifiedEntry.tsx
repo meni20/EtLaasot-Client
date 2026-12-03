@@ -15,6 +15,7 @@ import {
 import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import EditOutlined from "@mui/icons-material/EditOutlined";
+import FingerprintOutlinedIcon from "@mui/icons-material/FingerprintOutlined";
 import { branding } from "../../config/branding";
 import { useAuth } from "../../contexts/useAuth";
 import { useStyles } from "../../pages/Mobile/LoginPage/Login.styles";
@@ -23,6 +24,7 @@ import { RegistrationError } from "../parent-registration/api";
 import type { ApplicantClient } from "./api";
 import type { RegistrationType } from "./registration-type";
 import { passwordApplicantClient } from "./password-flow";
+import { passkeysSupported } from "../../services/passkey.service";
 
 export function UnifiedEntry({
   client: supplied,
@@ -34,7 +36,7 @@ export function UnifiedEntry({
   notice?: string;
 }) {
   const styles = useStyles(),
-    { login } = useAuth(),
+    { login, loginWithPasskey } = useAuth(),
     navigate = useNavigate();
   const client = supplied ?? passwordApplicantClient();
   const [step, setStep] = useState<
@@ -137,6 +139,24 @@ export function UnifiedEntry({
       );
       setPassword("");
       setConfirmation("");
+    } finally {
+      setBusy(false);
+      inFlight.current = false;
+    }
+  };
+  const authenticateWithPasskey = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      await loginWithPasskey(identifier);
+    } catch (caught) {
+      setError(
+        caught instanceof DOMException && caught.name === "NotAllowedError"
+          ? "האימות הביומטרי בוטל. אפשר להמשיך עם הסיסמה."
+          : "לא נמצא מפתח גישה מתאים. אפשר להמשיך עם הסיסמה.",
+      );
     } finally {
       setBusy(false);
       inFlight.current = false;
@@ -251,6 +271,17 @@ export function UnifiedEntry({
                 helperText="כתובת ליצירת קשר בענייני הכניסה והרישום. אפשר להשתמש באימייל המשפחתי."
               />
             </>
+          )}
+          {step === "PASSWORD" && passkeysSupported() && (
+            <Button
+              type="button"
+              variant="outlined"
+              startIcon={<FingerprintOutlinedIcon />}
+              disabled={busy}
+              onClick={() => void authenticateWithPasskey()}
+            >
+              כניסה ביומטרית
+            </Button>
           )}
           {["REGISTER", "PASSWORD", "APPLICANT_PASSWORD"].includes(step) && (
             <TextField
