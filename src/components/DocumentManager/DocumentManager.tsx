@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -33,10 +33,19 @@ const ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.webp,.gif";
 export function DocumentManager({
   endpoint,
   canManage,
+  category = "forms-and-procedures",
+  branchId,
 }: {
   endpoint: string;
   canManage: boolean;
+  category?: string;
+  branchId?: string;
 }) {
+  const api = useMemo(() => {
+    const instance = createServerAxiosInstance(endpoint);
+    instance.defaults.params = { category, ...(branchId ? { branchId } : {}) };
+    return instance;
+  }, [endpoint, category, branchId]);
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -53,16 +62,13 @@ export function DocumentManager({
   const replaceTarget = useRef<DocumentRecord | null>(null);
   const refresh = useCallback(async () => {
     try {
-      setDocuments(
-        (await createServerAxiosInstance(endpoint).get<DocumentRecord[]>(""))
-          .data,
-      );
+      setDocuments((await api.get<DocumentRecord[]>("")).data);
     } catch {
       setError("טעינת המסמכים נכשלה. יש לנסות שוב.");
     } finally {
       setLoading(false);
     }
-  }, [endpoint]);
+  }, [api]);
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -96,12 +102,10 @@ export function DocumentManager({
   const upload = (file: File, id?: string) => {
     const data = new FormData();
     data.append("file", file);
-    const api = createServerAxiosInstance(endpoint);
     return id ? api.put(`/${id}`, data) : api.post("", data);
   };
   const confirm = () => {
     if (!action) return;
-    const api = createServerAxiosInstance(endpoint);
     void run(
       () =>
         action.kind === "delete"
@@ -116,13 +120,20 @@ export function DocumentManager({
     setBusy(true);
     setError("");
     try {
-      const { data } = await createServerAxiosInstance(endpoint).get<{
+      const { data } = await api.get<{
         url: string;
       }>(`/${document.id}/download`);
+      const response = await fetch(data.url);
+      if (!response.ok) throw new Error("Download failed");
+      const objectUrl = URL.createObjectURL(await response.blob());
       const link = window.document.createElement("a");
-      link.href = data.url;
+      link.href = objectUrl;
+      link.download = document.name;
       link.rel = "noopener";
+      window.document.body.appendChild(link);
       link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
     } catch {
       setError("הורדת המסמך נכשלה");
     } finally {
@@ -137,7 +148,7 @@ export function DocumentManager({
         document.mime === "application/pdf" ||
         document.mime.startsWith("image/")
       ) {
-        const { data } = await createServerAxiosInstance(endpoint).get<{
+        const { data } = await api.get<{
           url: string;
         }>(`/${document.id}/view`);
         setPreview({ document, url: data.url });
@@ -149,7 +160,14 @@ export function DocumentManager({
     }
   };
   return (
-    <Box dir="rtl">
+    <Box
+      dir="rtl"
+      sx={{
+        "& .MuiButton-root, & .MuiPaper-root, & .MuiOutlinedInput-root": {
+          borderRadius: "4px",
+        },
+      }}
+    >
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
           {error}
@@ -172,7 +190,8 @@ export function DocumentManager({
           </Button>
         )}
         <Typography variant="body2" color="text.secondary">
-          PDF, Word, Excel ותמונות · עד 10 MB · משותף לכל הסניפים
+          PDF, Word, Excel ותמונות · עד 10 MB ·{" "}
+          {branchId ? "מסמכי הסניף הנבחר" : "משותף לכל הסניפים"}
         </Typography>
         <Button disabled={busy || loading} onClick={() => void refresh()}>
           רענון
@@ -213,7 +232,7 @@ export function DocumentManager({
       ) : (
         <Stack gap={1}>
           {documents.map((document) => (
-            <Paper key={document.id} sx={{ p: 2, borderRadius: 3 }}>
+            <Paper key={document.id} sx={{ p: 2, borderRadius: "4px" }}>
               <Stack
                 direction={{ xs: "column", md: "row" }}
                 alignItems={{ md: "center" }}
@@ -221,7 +240,9 @@ export function DocumentManager({
                 gap={1}
               >
                 <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                  <Typography fontWeight={700}>{document.name}</Typography>
+                  <Typography fontWeight={700}>
+                    <bdi>{document.name}</bdi>
+                  </Typography>
                   <Typography variant="caption" color="text.secondary">
                     {(document.size / 1024).toFixed(0)} KB ·{" "}
                     {new Date(document.updatedAt).toLocaleDateString("he-IL")}
@@ -273,6 +294,14 @@ export function DocumentManager({
         </Stack>
       )}
       <Dialog
+        PaperProps={{
+          sx: {
+            borderRadius: "4px",
+            "& .MuiButton-root, & .MuiOutlinedInput-root": {
+              borderRadius: "4px",
+            },
+          },
+        }}
         open={!!action}
         onClose={() => {
           if (!busy) setAction(null);
@@ -298,11 +327,13 @@ export function DocumentManager({
               onChange={(e) => setName(e.target.value)}
               inputProps={{ maxLength: 200 }}
               sx={{ mt: 1 }}
+              slotProps={{ htmlInput: { dir: "auto" } }}
             />
           ) : (
             <Typography>
               האם {action?.kind === "delete" ? "למחוק" : "להחליף"} את ״
-              {action?.document.name}״ עבור כל הסניפים?
+              <bdi>{action?.document.name}</bdi>״{" "}
+              {branchId ? "בסניף הנבחר" : "עבור כל הסניפים"}?
             </Typography>
           )}
         </DialogContent>
@@ -321,13 +352,21 @@ export function DocumentManager({
         </DialogActions>
       </Dialog>
       <Dialog
+        PaperProps={{
+          sx: {
+            borderRadius: "4px",
+            "& .MuiButton-root": { borderRadius: "4px" },
+          },
+        }}
         open={!!preview}
         onClose={() => setPreview(null)}
         fullWidth
         maxWidth="lg"
         dir="rtl"
       >
-        <DialogTitle>{preview?.document.name}</DialogTitle>
+        <DialogTitle>
+          <bdi>{preview?.document.name}</bdi>
+        </DialogTitle>
         <DialogContent>
           {preview?.url ? (
             preview.document.mime === "application/pdf" ? (

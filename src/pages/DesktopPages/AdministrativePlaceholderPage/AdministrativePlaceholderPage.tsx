@@ -8,8 +8,8 @@ import {
   Typography,
 } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
-import { DocumentManager } from '../../../components/DocumentManager/DocumentManager';
-import { useAuth } from '../../../contexts/useAuth';
+import { AdministrativeDocuments } from '../../../components/DocumentManager/AdministrativeDocuments';
+import { DOCUMENT_CATEGORIES } from '../../../components/DocumentManager/document-categories';
 
 export interface PlaceholderBreadcrumb {
   label: string;
@@ -24,8 +24,6 @@ export interface AdministrativePlaceholderPageProps {
 export const AdministrativePlaceholderPage: React.FC<
   AdministrativePlaceholderPageProps
 > = ({ title, breadcrumbs }) => {
-  const { user } = useAuth();
-  const canManageDocuments = user?.roles.some(role => role.roleId === 10001) ?? false;
   return (
   <Box
     dir="rtl"
@@ -93,7 +91,7 @@ export const AdministrativePlaceholderPage: React.FC<
         </Typography>
       </Box>
 
-      {title === 'טפסי עמותה ונהלים' ? <DocumentManager endpoint="/association-documents" canManage={canManageDocuments} /> : <Paper
+      {DOCUMENT_CATEGORIES[title] ? <AdministrativeDocuments category={DOCUMENT_CATEGORIES[title]} /> : <Paper
         component="section"
         elevation={1}
         sx={{
