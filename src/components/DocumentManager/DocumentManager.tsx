@@ -1,0 +1,373 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
+import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
+import { createServerAxiosInstance } from "../../config/axiosInstance";
+
+type DocumentRecord = {
+  id: string;
+  name: string;
+  mime: string;
+  size: number;
+  updatedAt: string;
+};
+type Action = {
+  kind: "rename" | "delete" | "replace";
+  document: DocumentRecord;
+  file?: File;
+};
+const ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.webp,.gif";
+
+export function DocumentManager({
+  endpoint,
+  canManage,
+}: {
+  endpoint: string;
+  canManage: boolean;
+}) {
+  const [documents, setDocuments] = useState<DocumentRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [action, setAction] = useState<Action | null>(null);
+  const [name, setName] = useState("");
+  const [preview, setPreview] = useState<{
+    document: DocumentRecord;
+    url?: string;
+  } | null>(null);
+  const uploadInput = useRef<HTMLInputElement>(null);
+  const replaceInput = useRef<HTMLInputElement>(null);
+  const replaceTarget = useRef<DocumentRecord | null>(null);
+  const refresh = useCallback(async () => {
+    try {
+      setDocuments(
+        (await createServerAxiosInstance(endpoint).get<DocumentRecord[]>(""))
+          .data,
+      );
+    } catch {
+      setError("טעינת המסמכים נכשלה. יש לנסות שוב.");
+    } finally {
+      setLoading(false);
+    }
+  }, [endpoint]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const run = async (operation: () => Promise<unknown>, message: string) => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await operation();
+      setAction(null);
+      setNotice(message);
+      await refresh();
+    } catch {
+      setError("הפעולה נכשלה. יש לרענן ולנסות שוב.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const validFile = (file: File) => {
+    if (
+      !file.size ||
+      file.size > 10 * 1024 * 1024 ||
+      !ACCEPT.split(",").some((ext) => file.name.toLowerCase().endsWith(ext))
+    ) {
+      setError("יש לבחור קובץ נתמך בגודל עד 10 MB");
+      return false;
+    }
+    return true;
+  };
+  const upload = (file: File, id?: string) => {
+    const data = new FormData();
+    data.append("file", file);
+    const api = createServerAxiosInstance(endpoint);
+    return id ? api.put(`/${id}`, data) : api.post("", data);
+  };
+  const confirm = () => {
+    if (!action) return;
+    const api = createServerAxiosInstance(endpoint);
+    void run(
+      () =>
+        action.kind === "delete"
+          ? api.delete(`/${action.document.id}`)
+          : action.kind === "rename"
+            ? api.patch(`/${action.document.id}`, { name: name.trim() })
+            : upload(action.file!, action.document.id),
+      "השינויים נשמרו",
+    );
+  };
+  const download = async (document: DocumentRecord) => {
+    setBusy(true);
+    setError("");
+    try {
+      const { data } = await createServerAxiosInstance(endpoint).get<{
+        url: string;
+      }>(`/${document.id}/download`);
+      const link = window.document.createElement("a");
+      link.href = data.url;
+      link.rel = "noopener";
+      link.click();
+    } catch {
+      setError("הורדת המסמך נכשלה");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const view = async (document: DocumentRecord) => {
+    setBusy(true);
+    setError("");
+    try {
+      if (
+        document.mime === "application/pdf" ||
+        document.mime.startsWith("image/")
+      ) {
+        const { data } = await createServerAxiosInstance(endpoint).get<{
+          url: string;
+        }>(`/${document.id}/view`);
+        setPreview({ document, url: data.url });
+      } else setPreview({ document });
+    } catch {
+      setError("פתיחת המסמך נכשלה");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Box dir="rtl">
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
+      {notice && (
+        <Alert severity="success" sx={{ mb: 2 }}>
+          {notice}
+        </Alert>
+      )}
+      <Stack direction="row" gap={2} alignItems="center" mb={2}>
+        {canManage && (
+          <Button
+            variant="contained"
+            startIcon={<UploadFileOutlinedIcon />}
+            disabled={busy}
+            onClick={() => uploadInput.current?.click()}
+          >
+            העלאת קובץ
+          </Button>
+        )}
+        <Typography variant="body2" color="text.secondary">
+          PDF, Word, Excel ותמונות · עד 10 MB · משותף לכל הסניפים
+        </Typography>
+        <Button disabled={busy || loading} onClick={() => void refresh()}>
+          רענון
+        </Button>
+      </Stack>
+      <input
+        hidden
+        type="file"
+        accept={ACCEPT}
+        ref={uploadInput}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file && validFile(file))
+            void run(() => upload(file), "הקובץ הועלה");
+        }}
+      />
+      <input
+        hidden
+        type="file"
+        accept={ACCEPT}
+        ref={replaceInput}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file && replaceTarget.current && validFile(file))
+            setAction({
+              kind: "replace",
+              document: replaceTarget.current,
+              file,
+            });
+        }}
+      />
+      {loading ? (
+        <CircularProgress aria-label="טוען מסמכים" />
+      ) : !documents.length ? (
+        <Paper sx={{ p: 4, textAlign: "center" }}>אין מסמכים להצגה</Paper>
+      ) : (
+        <Stack gap={1}>
+          {documents.map((document) => (
+            <Paper key={document.id} sx={{ p: 2, borderRadius: 3 }}>
+              <Stack
+                direction={{ xs: "column", md: "row" }}
+                alignItems={{ md: "center" }}
+                justifyContent="space-between"
+                gap={1}
+              >
+                <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                  <Typography fontWeight={700}>{document.name}</Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {(document.size / 1024).toFixed(0)} KB ·{" "}
+                    {new Date(document.updatedAt).toLocaleDateString("he-IL")}
+                  </Typography>
+                </Box>
+                <Stack direction="row" flexWrap="wrap" gap={0.5}>
+                  <Button disabled={busy} onClick={() => void view(document)}>
+                    תצוגה מקדימה
+                  </Button>
+                  <Button
+                    disabled={busy}
+                    onClick={() => void download(document)}
+                  >
+                    הורדה
+                  </Button>
+                  {canManage && (
+                    <>
+                      <Button
+                        disabled={busy}
+                        onClick={() => {
+                          setName(document.name);
+                          setAction({ kind: "rename", document });
+                        }}
+                      >
+                        שינוי שם
+                      </Button>
+                      <Button
+                        disabled={busy}
+                        onClick={() => {
+                          replaceTarget.current = document;
+                          replaceInput.current?.click();
+                        }}
+                      >
+                        החלפה
+                      </Button>
+                      <Button
+                        color="error"
+                        disabled={busy}
+                        onClick={() => setAction({ kind: "delete", document })}
+                      >
+                        מחיקה
+                      </Button>
+                    </>
+                  )}
+                </Stack>
+              </Stack>
+            </Paper>
+          ))}
+        </Stack>
+      )}
+      <Dialog
+        open={!!action}
+        onClose={() => {
+          if (!busy) setAction(null);
+        }}
+        dir="rtl"
+        fullWidth
+        maxWidth="xs"
+      >
+        <DialogTitle>
+          {action?.kind === "rename"
+            ? "שינוי שם מסמך"
+            : action?.kind === "delete"
+              ? "מחיקת מסמך"
+              : "החלפת קובץ"}
+        </DialogTitle>
+        <DialogContent>
+          {action?.kind === "rename" ? (
+            <TextField
+              autoFocus
+              fullWidth
+              label="שם מסמך"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              inputProps={{ maxLength: 200 }}
+              sx={{ mt: 1 }}
+            />
+          ) : (
+            <Typography>
+              האם {action?.kind === "delete" ? "למחוק" : "להחליף"} את ״
+              {action?.document.name}״ עבור כל הסניפים?
+            </Typography>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button disabled={busy} onClick={() => setAction(null)}>
+            ביטול
+          </Button>
+          <Button
+            variant="contained"
+            color={action?.kind === "delete" ? "error" : "primary"}
+            disabled={busy || (action?.kind === "rename" && !name.trim())}
+            onClick={confirm}
+          >
+            אישור
+          </Button>
+        </DialogActions>
+      </Dialog>
+      <Dialog
+        open={!!preview}
+        onClose={() => setPreview(null)}
+        fullWidth
+        maxWidth="lg"
+        dir="rtl"
+      >
+        <DialogTitle>{preview?.document.name}</DialogTitle>
+        <DialogContent>
+          {preview?.url ? (
+            preview.document.mime === "application/pdf" ? (
+              <Box
+                component="iframe"
+                title={preview.document.name}
+                src={preview.url}
+                sx={{ width: "100%", height: "70vh", border: 0 }}
+              />
+            ) : (
+              <Box
+                component="img"
+                alt={preview.document.name}
+                src={preview.url}
+                sx={{
+                  maxWidth: "100%",
+                  maxHeight: "70vh",
+                  display: "block",
+                  mx: "auto",
+                }}
+              />
+            )
+          ) : (
+            <Typography>
+              ניתן להוריד את הקובץ ולפתוח אותו ב-Word או ב-Excel.
+            </Typography>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              if (preview) void download(preview.document);
+            }}
+          >
+            הורדה
+          </Button>
+          <Button onClick={() => setPreview(null)}>סגירה</Button>
+        </DialogActions>
+      </Dialog>
+    </Box>
+  );
+}
