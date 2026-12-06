@@ -16,6 +16,7 @@ import { useSideMenuStyles } from "./SIdeMenu.styles";
 import { type SideMenuProps } from "./SideMenu.interface";
 import { useAuth } from "../../contexts/useAuth";
 import { useBranch } from "../../contexts/useBranch";
+import { createServerAxiosInstance } from '../../config/axiosInstance';
 
 const routeIsActive = (pathname: string, path?: string) => {
   if (!path) return false;
@@ -63,6 +64,16 @@ export const SideMenu: React.FC<SideMenuProps> = ({
   const { user } = useAuth();
   const { activeBranch } = useBranch();
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+  const [activities,setActivities] = useState<Array<{id:string;name:string;activity_year:number;archived:boolean}>>([]);
+  useEffect(()=>{
+    let active=true;
+    const refresh=()=>{
+      setActivities([]);
+      if(activeBranch && user?.roles.some(role=>[10000,10001].includes(role.roleId))) void createServerAxiosInstance('/recurring-activities').get('',{params:{branchId:activeBranch}}).then(({data})=>{if(active)setActivities(data);}).catch(()=>{});
+    };
+    refresh();window.addEventListener('recurring:changed',refresh);
+    return ()=>{active=false;window.removeEventListener('recurring:changed',refresh);};
+  },[activeBranch,user?.roles]);
   const collapsed = persistent && !open;
   const drawerOpen = persistent || open;
   const userRoleIds = useMemo(
@@ -70,8 +81,11 @@ export const SideMenu: React.FC<SideMenuProps> = ({
     [user?.roles],
   );
   const filteredItems = useMemo(
-    () => visibleItems(menuItems, userRoleIds, activeBranch),
-    [activeBranch, userRoleIds],
+    () => {
+      const configure=(items:MenuItem[]):MenuItem[]=>items.map(item=>item.id==='recurring-activities'?{...item,children:[...(item.children??[]),...activities.filter(activity=>!activity.archived).map(activity=>({id:activity.id,label:`${activity.name} · ${activity.activity_year}`,icon:item.icon,path:`/administration/activities/recurring/${activity.id}`,allowedRoles:[10000,10001]}))]}:{...item,children:item.children?configure(item.children):undefined});
+      return visibleItems(configure(menuItems),userRoleIds,activeBranch);
+    },
+    [activeBranch, userRoleIds, activities],
   );
 
   useEffect(() => {

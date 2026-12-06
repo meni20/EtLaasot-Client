@@ -31,9 +31,7 @@ const ADMIN_ROLE_IDS = [AUTH_ROLES.SUPER_ADMIN.id, AUTH_ROLES.BRANCH_ADMIN.id];
 // Starter entries only. A future source can add or limit activities per branch
 // through branchIds without changing the recursive menu component.
 export const recurringActivityMenuItems: MenuItem[] = [
-  { id: "monday-playroom", label: "משחקיית שני", icon: <LocalActivityOutlinedIcon />, path: "/administration/activities/recurring/monday-playroom", allowedRoles: ADMIN_ROLE_IDS },
-  { id: "wednesday-playroom", label: "משחקיית רביעי", icon: <LocalActivityOutlinedIcon />, path: "/administration/activities/recurring/wednesday-playroom", allowedRoles: ADMIN_ROLE_IDS },
-  { id: "home-mentoring", label: "חונכויות בית", icon: <AssignmentIndOutlinedIcon />, path: "/administration/activities/recurring/home-mentoring", allowedRoles: ADMIN_ROLE_IDS },
+  { id: 'recurring-management', label: 'ניהול פעילויות קבועות', icon: <AssignmentOutlinedIcon />, path: '/administration/activities/recurring', allowedRoles: ADMIN_ROLE_IDS },
 ];
 
 export const menuItems: MenuItem[] = [

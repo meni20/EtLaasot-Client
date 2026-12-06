@@ -1,6 +1,7 @@
 import { lazy } from "react";
 import { Navigate } from "react-router-dom";
 import { AUTH_ROLES } from "./auth.const";
+import { RecurringActivities } from '../pages/DesktopPages/RecurringActivities/RecurringActivities';
 
 const DashboardPage = lazy(() =>
   import("../pages/DesktopPages/DashboardPage/Dashboard").then((module) => ({
@@ -126,9 +127,6 @@ const placeholderRoutes: Array<{
   { path: "/administration/publication-materials", title: "חומרים לפרסום" },
   { path: "/administration/forms-and-procedures", title: "טפסי עמותה ונהלים" },
   { path: "/administration/food-baskets-and-vouchers", title: "סלי מזון ותווי קנייה" },
-  { path: "/administration/activities/recurring/monday-playroom", title: "משחקיית שני", parents: ["פעילויות", "פעילויות קבועות"] },
-  { path: "/administration/activities/recurring/wednesday-playroom", title: "משחקיית רביעי", parents: ["פעילויות", "פעילויות קבועות"] },
-  { path: "/administration/activities/recurring/home-mentoring", title: "חונכויות בית", parents: ["פעילויות", "פעילויות קבועות"] },
   { path: "/administration/general-procurement", title: "גיוס ציוד וספקים כללי" },
   { path: "/administration/budget/suppliers-and-in-kind", title: "ספקים ושווה כסף", parents: ["תקציב"] },
   { path: "/administration/budget/petty-cash", title: "קופה קטנה", parents: ["תקציב"] },
@@ -138,6 +136,9 @@ const placeholderRoutes: Array<{
 ];
 
 export const DESKTOP_ROUTES: AppRoute[] = [
+  ...['monday-playroom','wednesday-playroom','home-mentoring'].map(slug=>({path:`/administration/activities/recurring/${slug}`,element:<Navigate to="/administration/activities/recurring" replace />,allowedRoles:ADMIN_ROLE_IDS})),
+  { path: '/administration/activities/recurring', element: <RecurringActivities />, allowedRoles: ADMIN_ROLE_IDS },
+  { path: '/administration/activities/recurring/:id', element: <RecurringActivities />, allowedRoles: ADMIN_ROLE_IDS },
   ...(import.meta.env.VITE_APPLICANT_REGISTRATION_ENABLED === "true"
     ? [
         {
