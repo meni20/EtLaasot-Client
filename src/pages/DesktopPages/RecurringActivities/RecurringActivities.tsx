@@ -20,6 +20,7 @@ import {
 } from "@mui/material";
 import { createServerAxiosInstance } from "../../../config/axiosInstance";
 import { useBranch } from "../../../contexts/useBranch";
+import { RecurringRegistrationTable } from "./RecurringRegistrationTable";
 
 type Activity = {
   id: string;
@@ -331,35 +332,20 @@ export function RecurringActivities() {
                     הוספה
                   </Button>
                 </Stack>
-                {detail.roster.map((member) => (
-                  <Stack
-                    key={member.id}
-                    direction="row"
-                    alignItems="center"
-                    gap={2}
-                  >
-                    <Typography>{member.user.name}</Typography>
-                    <Button
-                      disabled={disabled}
-                      color="error"
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                              "להסיר מהרישום? השיבוצים והנוכחות הקודמת יישמרו.",
-                          )
-                        )
-                          void run(() =>
-                            act({
-                              action: "unregister",
-                              userId: member.userId,
-                            }),
-                          );
-                      }}
-                    >
-                      הסרה
-                    </Button>
-                  </Stack>
-                ))}
+                <RecurringRegistrationTable
+                  branchId={activity.branch_id}
+                  roster={detail.roster}
+                  candidates={detail.candidates}
+                  disabled={disabled}
+                  onRemove={(userId) => {
+                    if (
+                      window.confirm(
+                        "להסיר מהרישום? השיבוצים והנוכחות הקודמת יישמרו.",
+                      )
+                    )
+                      void run(() => act({ action: "unregister", userId }));
+                  }}
+                />
               </>
             )}
             {tab === 1 && (
