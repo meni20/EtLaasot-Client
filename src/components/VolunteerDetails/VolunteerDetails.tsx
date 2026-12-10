@@ -47,6 +47,7 @@ import userService from "../../services/user.service";
 import type { IVolunteerDetailsProps } from "./Volunteer.interface";
 import { useVolunteerDetailsStyles } from "./VolunteerDetails.styles";
 import { useAuth } from "../../contexts/useAuth";
+import { RecurringMembershipsSection } from './RecurringMembershipsSection';
 import { AUTH_ROLES } from "../../constants/auth.const";
 import type {
   IUpdateUserPayload,
@@ -1003,6 +1004,10 @@ export const VolunteerDetails: React.FC<IVolunteerDetailsProps> = ({
               value={displayedNationalId}
             />
           </Box>
+
+          {open && selectedUser.isActive !== false && selectedUser.branchId && authUser?.roles.some(role=>[10000,10001].includes(role.roleId)) && (
+            <RecurringMembershipsSection key={`${selectedUser.id}/${selectedUser.branchId}`} userId={selectedUser.id} branchId={selectedUser.branchId}/>
+          )}
 
           {canManageTraineeMedications && (
             <TraineeMedicationsSection

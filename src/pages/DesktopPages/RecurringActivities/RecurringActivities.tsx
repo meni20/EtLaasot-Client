@@ -125,6 +125,13 @@ export function RecurringActivities() {
     setError("");
     void load().catch(() => setError("טעינת הפעילויות נכשלה"));
   }, [load]);
+  useEffect(()=>{
+    if(tab!==0||busy||!id)return;
+    const refresh=()=>void load().catch(()=>setError('רענון הרישום נכשל'));
+    window.addEventListener('recurring:changed',refresh);window.addEventListener('focus',refresh);
+    const timer=window.setInterval(refresh,10000);
+    return ()=>{window.removeEventListener('recurring:changed',refresh);window.removeEventListener('focus',refresh);window.clearInterval(timer);};
+  },[load,tab,busy,id]);
   const run = async (work: () => Promise<unknown>) => {
     setBusy(true);
     setError("");
@@ -338,7 +345,7 @@ export function RecurringActivities() {
                       onClick={() => {
                         if (
                           window.confirm(
-                            "להסיר מהרישום? השיבוץ בפעילות יוסר, ונוכחות קודמת תישמר.",
+                              "להסיר מהרישום? השיבוצים והנוכחות הקודמת יישמרו.",
                           )
                         )
                           void run(() =>
