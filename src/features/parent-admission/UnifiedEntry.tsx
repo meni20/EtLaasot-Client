@@ -24,7 +24,7 @@ import { RegistrationError } from "../parent-registration/api";
 import type { ApplicantClient } from "./api";
 import type { RegistrationType } from "./registration-type";
 import { passwordApplicantClient } from "./password-flow";
-import { passkeysSupported } from "../../services/passkey.service";
+import { usePasskeyVisibility } from '../../components/PasskeySettings/usePasskeyVisibility';
 
 export function UnifiedEntry({
   client: supplied,
@@ -53,6 +53,7 @@ export function UnifiedEntry({
     [error, setError] = useState("");
   const inFlight = useRef(false);
   const [forgot, setForgot] = useState(false);
+  const passkeyVisible=usePasskeyVisibility(identifier,step==='PASSWORD');
   const reset = () => {
     setStep("ID");
     setPassword("");
@@ -272,7 +273,7 @@ export function UnifiedEntry({
               />
             </>
           )}
-          {step === "PASSWORD" && passkeysSupported() && (
+          {step === "PASSWORD" && passkeyVisible && (
             <Button
               type="button"
               variant="outlined"

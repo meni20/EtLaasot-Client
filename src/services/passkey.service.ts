@@ -16,6 +16,32 @@ export interface PasskeyCredentialSummary {
 }
 
 const api = createServerAxiosInstance("/auth/passkeys");
+const HINTS_KEY = "passkey-login-hints";
+function hints(): string[] {
+  try {
+    const value = JSON.parse(localStorage.getItem(HINTS_KEY) ?? "[]");
+    return Array.isArray(value)
+      ? value
+          .filter((item): item is string => typeof item === "string")
+          .slice(0, 10)
+      : [];
+  } catch {
+    return [];
+  }
+}
+function rememberHint(hint?: string) {
+  if (!hint) return;
+  try {
+    localStorage.setItem(
+      HINTS_KEY,
+      JSON.stringify(
+        [hint, ...hints().filter((item) => item !== hint)].slice(0, 10),
+      ),
+    );
+  } catch {
+    /* Password login remains available when storage is disabled. */
+  }
+}
 
 export const passkeysSupported = () =>
   import.meta.env.VITE_WEBAUTHN_ENABLED === "true" &&
@@ -27,12 +53,23 @@ export const passkeysSupported = () =>
 
 export const passkeyService = {
   async list() {
-    return (
+    const result = (
       await api.get<{
         enabled: boolean;
         credentials: PasskeyCredentialSummary[];
+        loginHint?: string;
       }>("")
     ).data;
+    rememberHint(result.loginHint);
+    return result;
+  },
+  async visibleFor(identifier: string) {
+    if (!passkeysSupported() || !hints().length) return false;
+    const { data } = await api.post<{ available: boolean }>("/visibility", {
+      identifier,
+      hints: hints(),
+    });
+    return data.available === true;
   },
 
   async register(label?: string) {
@@ -41,19 +78,26 @@ export const passkeyService = {
       options: PublicKeyCredentialCreationOptionsJSON;
     }>("/registration/options");
     const response = await startRegistration({ optionsJSON: data.options });
-    return (
-      await api.post<{ verified: boolean; credentialId: string }>(
-        "/registration/verify",
-        { challengeId: data.challengeId, response, label },
-      )
+    const result = (
+      await api.post<{
+        verified: boolean;
+        credentialId: string;
+        loginHint?: string;
+      }>("/registration/verify", {
+        challengeId: data.challengeId,
+        response,
+        label,
+      })
     ).data;
+    rememberHint(result.loginHint);
+    return result;
   },
 
   async authenticate(identifier: string) {
     const { data } = await api.post<{
       challengeId: string;
       options: PublicKeyCredentialRequestOptionsJSON;
-    }>("/authentication/options", { identifier });
+    }>("/authentication/options", { identifier, hints: hints() });
     const response = await startAuthentication({ optionsJSON: data.options });
     return (
       await api.post<{ token?: string }>("/authentication/verify", {

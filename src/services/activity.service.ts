@@ -14,9 +14,12 @@ export class ActivityService {
     this.api = createServerAxiosInstance("/activity");
   }
 
-  public async startActivity(data: { eventId: string; traineeId: string }) {
+  public async startActivity(data: { eventId?: string; traineeId: string; recurringActivityId?:string; requestId?:string; confirmTrainee?:boolean }) {
     const res = await this.api.post<IVolunteerActivity>("/start", data);
     return res.data;
+  }
+  public async getMyRecurring() {
+    return (await this.api.get<Array<{id:string;name:string;kind:string;branchId:string;year:number;traineeId:string;traineeName:string;date:string}>>('/my-recurring')).data;
   }
 
   public async endActivity(activityId: string, notes?: string) {

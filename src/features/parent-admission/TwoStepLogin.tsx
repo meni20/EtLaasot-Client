@@ -26,7 +26,7 @@ import {
   createApplicantClient,
   setPendingApplicantId,
 } from "./api";
-import { passkeysSupported } from "../../services/passkey.service";
+import { usePasskeyVisibility } from '../../components/PasskeySettings/usePasskeyVisibility';
 
 export function TwoStepLogin(props: {
   identify?: (id: string) => Promise<{ next: "PASSWORD" | "REGISTER" }>;
@@ -48,6 +48,7 @@ function LegacyTwoStepLogin({
   const [identifier, setIdentifier] = useState(""),
     [password, setPassword] = useState("");
   const [step, setStep] = useState<"ID" | "PASSWORD" | "REGISTER">("ID");
+  const passkeyVisible=usePasskeyVisibility(identifier,step==='PASSWORD');
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [visible, setVisible] = useState(false);
@@ -168,7 +169,7 @@ function LegacyTwoStepLogin({
           />
           {step === "PASSWORD" && (
             <>
-            {passkeysSupported() && (
+            {passkeyVisible && (
               <Button
                 type="button"
                 variant="outlined"

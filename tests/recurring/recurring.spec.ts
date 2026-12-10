@@ -5,16 +5,19 @@ for(const kind of ['playroom','home-mentoring']) {
   const activity={id,branch_id:'branch-a',activity_year:2026,name:'פעילות בדיקה',weekday:1,kind,archived:false};
   const detail={activity,roster:[] as object[],participants:{paired:[]},candidates:[{id:'22222222-2222-4222-8222-222222222222',name:'חניך קיים',roleId:2}],sessions:[]};
   let attended=false;
+  let sessionMembers:object[]=[];
   await page.route('**/*',async route=>{
    const url=new URL(route.request().url());
    if(url.pathname==='/auth/me')return route.fulfill({json:{userId:'admin',name:'מנהל',roles:[{roleId:10000,branchId:'branch-a',branchName:'סניף א'}],activeBranch:'branch-a'}});
    if(url.pathname==='/recurring-activities')return route.fulfill({json:[activity]});
    if(url.pathname===`/recurring-activities/${id}`)return route.fulfill({json:detail});
+   if(url.pathname===`/recurring-activities/${id}/attendance`)return route.fulfill({json:sessionMembers});
    if(url.pathname.endsWith('/actions')){
     const body=route.request().postDataJSON();
     const member={id:'member',userId:detail.candidates[0].id,user:{name:'חניך קיים'},checkedIn:body.present??false};
     if(body.action==='register')detail.roster=[member];
     if(body.action==='attendance'){expect(body.date).toBe('2026-12-06');attended=true;}
+    if(body.action==='session'||body.action==='attendance')sessionMembers=[member];
     return route.fulfill({json:body.action==='session'||body.action==='attendance'?[member]:{}});
    }
    if(url.hostname!=='127.0.0.1')return route.fulfill({json:[]});

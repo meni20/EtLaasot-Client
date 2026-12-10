@@ -34,6 +34,15 @@ type Member = {
   id: string;
   userId: string;
   checkedIn: boolean;
+  attendanceManual?: boolean;
+  pairedTrainee?: { name: string } | null;
+  reports?: Array<{
+    id: string;
+    startTime: string;
+    endTime: string | null;
+    durationMinutes: number | null;
+    trainee?: { name: string };
+  }>;
   user: { name: string; roles?: { roleId: number }[] };
 };
 type Detail = {
@@ -83,6 +92,21 @@ export function RecurringActivities() {
   const [traineeId, setTraineeId] = useState("");
   const [date, setDate] = useState("");
   const [attendance, setAttendance] = useState<Member[]>([]);
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jerusalem",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const defaultAttendanceDate = detail
+    ? Number(today.slice(0, 4)) === detail.activity.activity_year
+      ? today
+      : (detail.sessions[0]?.date ?? `${detail.activity.activity_year}-01-01`)
+    : "";
+  useEffect(
+    () => setDate(defaultAttendanceDate),
+    [detail?.activity.id, defaultAttendanceDate],
+  );
   const load = useCallback(async () => {
     if (id) {
       const { data } = await api.get<Detail>(`/${id}`);
@@ -116,6 +140,30 @@ export function RecurringActivities() {
   };
   const act = (body: Record<string, unknown>) =>
     api.post<Member[]>(`/${id}/actions`, body);
+  useEffect(() => {
+    if (tab !== 2 || !id || !date || busy) return;
+    let active = true;
+    const refresh = async () => {
+      try {
+        const [members, current] = await Promise.all([
+          api.get<Member[]>(`/${id}/attendance`, { params: { date } }),
+          api.get<Detail>(`/${id}`),
+        ]);
+        if (active) {
+          setAttendance(members.data);
+          setDetail(current.data);
+        }
+      } catch {
+        /* An unopened session has no attendance yet. */
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 5000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [id, date, tab, busy]);
   const activity = detail?.activity;
   const disabled = busy || !!activity?.archived;
   const people = (role: number) =>
@@ -373,6 +421,7 @@ export function RecurringActivities() {
                 <Stack direction="row" gap={1}>
                   <TextField
                     type="date"
+                    disabled={busy}
                     label="תאריך מפגש"
                     value={date}
                     onChange={(event) => {
@@ -402,31 +451,66 @@ export function RecurringActivities() {
                   מפגשים קיימים:{" "}
                   {detail.sessions.map((session) => session.date).join(" · ")}
                 </Typography>
+                <Typography variant="caption">
+                  המסך מתעדכן אוטומטית כל 5 שניות. סימון ידני נשמר גם לאחר דיווח
+                  מהנייד.
+                </Typography>
                 {attendance.map((member) => (
-                  <FormControlLabel
+                  <Box
                     key={member.id}
-                    label={member.user.name}
-                    control={
-                      <Checkbox
-                        disabled={disabled}
-                        checked={member.checkedIn}
-                        onChange={(_, present) =>
-                          void run(async () =>
-                            setAttendance(
-                              (
-                                await act({
-                                  action: "attendance",
-                                  date,
-                                  userId: member.userId,
-                                  present,
-                                })
-                              ).data,
-                            ),
-                          )
-                        }
-                      />
-                    }
-                  />
+                    sx={{
+                      borderBottom: "1px solid var(--color-border-subtle)",
+                      py: 1,
+                    }}
+                  >
+                    <FormControlLabel
+                      key={member.id}
+                      label={`${member.user.name} · ${member.checkedIn ? "נוכח/ת" : "טרם סומנה נוכחות"}${member.attendanceManual ? " · תיקון ידני" : ""}`}
+                      control={
+                        <Checkbox
+                          disabled={disabled}
+                          checked={member.checkedIn}
+                          onChange={(_, present) =>
+                            void run(async () =>
+                              setAttendance(
+                                (
+                                  await act({
+                                    action: "attendance",
+                                    date,
+                                    userId: member.userId,
+                                    present,
+                                  })
+                                ).data,
+                              ),
+                            )
+                          }
+                        />
+                      }
+                    />
+                    {member.pairedTrainee && (
+                      <Typography variant="body2">
+                        חניך משובץ: {member.pairedTrainee.name}
+                      </Typography>
+                    )}
+                    {member.reports?.map((report) => (
+                      <Typography key={report.id} variant="body2">
+                        התחלה:{" "}
+                        {new Date(report.startTime).toLocaleString("he-IL", {
+                          timeZone: "Asia/Jerusalem",
+                        })}{" "}
+                        · סיום:{" "}
+                        {report.endTime
+                          ? new Date(report.endTime).toLocaleString("he-IL", {
+                              timeZone: "Asia/Jerusalem",
+                            })
+                          : "פעילות פעילה"}{" "}
+                        · משך:{" "}
+                        {report.durationMinutes !== null
+                          ? `${report.durationMinutes} דקות`
+                          : "בתהליך"}
+                      </Typography>
+                    ))}
+                  </Box>
                 ))}
               </>
             )}

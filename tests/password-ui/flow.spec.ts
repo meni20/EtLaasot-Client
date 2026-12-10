@@ -325,11 +325,33 @@ test("existing account keeps password and offers passkey after national ID", asy
   page,
 }) => {
   await mock(page, { known: "account" });
+  await page.addInitScript(()=>localStorage.setItem('passkey-login-hints',JSON.stringify(['trusted-browser-hint'])));
+  await page.route('**/auth/passkeys/visibility',route=>route.fulfill({json:{available:true}}));
   await page.goto("/password-demo.html");
   await enterId(page);
   await expect(page.getByRole("button", { name: "כניסה ביומטרית" })).toBeVisible();
   await expect(page.getByLabel(/^סיסמה\s*\*?$/)).toBeVisible();
   await expect(page.getByRole("button", { name: "המשך", exact: true })).toBeVisible();
+});
+for(const enabled of [false,true])test(`passkey visibility follows active credentials ${enabled}`,async({page})=>{
+  await mock(page,{known:'account'});
+  await page.addInitScript(()=>localStorage.setItem('passkey-login-hints',JSON.stringify(['trusted-browser-hint'])));
+  await page.route('**/auth/passkeys/visibility',route=>route.fulfill({json:{available:enabled}}));
+  await page.goto('/password-demo.html');await enterId(page);
+  await expect(page.getByLabel(/^סיסמה\s*\*?$/)).toBeVisible();
+  if(enabled)await expect(page.getByRole('button',{name:'כניסה ביומטרית'})).toBeVisible();
+  else await expect(page.getByRole('button',{name:'כניסה ביומטרית'})).toHaveCount(0);
+});
+test('passkey stays hidden on a new browser and unsupported devices',async({page})=>{
+  await mock(page,{known:'account'});
+  await page.goto('/password-demo.html');await enterId(page);
+  await expect(page.getByRole('button',{name:'כניסה ביומטרית'})).toHaveCount(0);
+  await page.addInitScript(()=>{
+    localStorage.setItem('passkey-login-hints',JSON.stringify(['hint']));
+    Object.defineProperty(window,'PublicKeyCredential',{value:undefined});
+  });
+  await page.reload();await enterId(page);
+  await expect(page.getByRole('button',{name:'כניסה ביומטרית'})).toHaveCount(0);
 });
 test("legacy recovery is available explicitly and cannot start a new code-based registration", async ({
   page,

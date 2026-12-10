@@ -4,7 +4,7 @@ import {
   isEligibleForAudience,
   eventAccessError,
 } from "../../../constants/event-audience.constants";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Avatar,
@@ -17,6 +17,8 @@ import {
   Stack,
   TextField,
   Typography,
+  Checkbox,
+  FormControlLabel,
 } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
@@ -72,6 +74,33 @@ export const HomeMobile: React.FC = () => {
   const isVolunteer = user?.roles?.some(
     (role) => role.roleId === AUTH_ROLES.VOLUNTEER.id,
   );
+  const { data: recurringOptions = [] } = useQuery({
+    queryKey: ["activity", "my-recurring", user?.userId, activeBranch],
+    queryFn: () => activityService.getMyRecurring(),
+    enabled: !!isVolunteer,
+    refetchOnWindowFocus: true,
+  });
+  const selectedRecurring = recurringOptions.find(
+    (option) => `recurring:${option.id}` === selectedEventId,
+  );
+  const [selectionTouched, setSelectionTouched] = useState(false);
+  const activityOptions = useMemo(
+    () => [
+      ...recurringOptions.map((option) => ({
+        id: `recurring:${option.id}`,
+        name: `${option.name} · ${option.kind === "playroom" ? "משחקייה" : "חונכות בית"} · ${user?.roles.find(role=>role.branchId===option.branchId)?.branchName??option.branchId} · ${option.year}`,
+        eventType: undefined,
+      })),
+      ...upcomingEvents,
+    ],
+    [recurringOptions, upcomingEvents,user?.roles],
+  );
+  const [confirmTrainee, setConfirmTrainee] = useState(false);
+  const requestIds = useRef(new Map<string, string>());
+  useEffect(
+    () => setConfirmTrainee(false),
+    [selectedEventId, selectedTraineeId],
+  );
 
   const { data: myTrainees = [] } = useQuery<IMentorAssignment[]>({
     queryKey: ["myTrainees"],
@@ -91,13 +120,29 @@ export const HomeMobile: React.FC = () => {
     queryFn: () => userService.getAllTrainees(activeBranch ?? undefined),
     enabled: !!isVolunteer && !!activeBranch,
   });
+  useEffect(() => {
+    if (!selectionTouched && recurringOptions.length === 1 && !activeActivity)
+      setSelectedEventId(`recurring:${recurringOptions[0].id}`);
+  }, [selectionTouched, recurringOptions, activeActivity]);
 
   const startActivityMutation = useMutation({
-    mutationFn: () =>
-      activityService.startActivity({
+    mutationFn: () => {
+      if (selectedRecurring) {
+        const key = `${selectedRecurring.id}/${selectedRecurring.date}/${selectedTraineeId}`;
+        const requestId = requestIds.current.get(key) ?? crypto.randomUUID();
+        requestIds.current.set(key, requestId);
+        return activityService.startActivity({
+          recurringActivityId: selectedRecurring.id,
+          traineeId: selectedTraineeId,
+          requestId,
+          confirmTrainee,
+        });
+      }
+      return activityService.startActivity({
         eventId: selectedEventId,
         traineeId: selectedTraineeId,
-      }),
+      });
+    },
     onSuccess: () => {
       setFeedback({
         severity: "success",
@@ -105,6 +150,7 @@ export const HomeMobile: React.FC = () => {
       });
       setNotes("");
       setIsActivityPanelOpen(false);
+      requestIds.current.clear();
       invalidateActivityQueries(queryClient, selectedEventId);
     },
     onError: (error: any) => {
@@ -128,13 +174,14 @@ export const HomeMobile: React.FC = () => {
     onError: (error: any) => {
       setFeedback({
         severity: "error",
-        message:
-          apiErrorMessage(error, "לא הצלחנו לסיים את הפעילות. נסו שוב."),
+        message: apiErrorMessage(error, "לא הצלחנו לסיים את הפעילות. נסו שוב."),
       });
     },
   });
 
-  useReloadGuard(!!notes || startActivityMutation.isPending || endActivityMutation.isPending);
+  useReloadGuard(
+    !!notes || startActivityMutation.isPending || endActivityMutation.isPending,
+  );
   const activeAssignments = useMemo(
     () => myTrainees.filter((assignment) => assignment.isActive),
     [myTrainees],
@@ -149,6 +196,13 @@ export const HomeMobile: React.FC = () => {
   );
 
   const allowedTrainees = useMemo(() => {
+    if (selectedRecurring)
+      return [
+        {
+          id: selectedRecurring.traineeId,
+          name: selectedRecurring.traineeName,
+        } as IUser,
+      ];
     const traineeMap = new Map<string, IUser>();
 
     [...assignedTrainees, ...allTrainees].forEach((trainee) => {
@@ -168,29 +222,45 @@ export const HomeMobile: React.FC = () => {
         ),
       )
       .sort((first, second) => first.name.localeCompare(second.name, "he"));
-  }, [assignedTrainees, allTrainees, selectedEventId, upcomingEvents]);
+  }, [
+    assignedTrainees,
+    allTrainees,
+    selectedEventId,
+    upcomingEvents,
+    selectedRecurring,
+  ]);
 
-  const preferredTrainee = assignedTrainees.find(trainee =>
-    allowedTrainees.some(allowed => allowed.id === trainee.id),
-  );
+  const preferredTrainee = selectedRecurring
+    ? allowedTrainees[0]
+    : assignedTrainees.find((trainee) =>
+        allowedTrainees.some((allowed) => allowed.id === trainee.id),
+      );
 
   useEffect(() => {
     if (
       !activeActivity &&
-      !upcomingEvents.some((event) => event.id === selectedEventId)
+      !activityOptions.some((event) => event.id === selectedEventId)
     ) {
-      setSelectedEventId(upcomingEvents[0]?.id ?? "");
+      setSelectedEventId(
+        recurringOptions.length === 1
+          ? `recurring:${recurringOptions[0].id}`
+          : (upcomingEvents[0]?.id ?? ""),
+      );
     }
-  }, [activeActivity, selectedEventId, upcomingEvents]);
+  }, [
+    activeActivity,
+    selectedEventId,
+    upcomingEvents,
+    activityOptions,
+    recurringOptions,
+  ]);
 
   useEffect(() => {
     if (
       !activeActivity &&
       !allowedTrainees.some((trainee) => trainee.id === selectedTraineeId)
     ) {
-      setSelectedTraineeId(
-        preferredTrainee?.id ?? "",
-      );
+      setSelectedTraineeId(preferredTrainee?.id ?? "");
     }
   }, [activeActivity, selectedTraineeId, preferredTrainee, allowedTrainees]);
 
@@ -312,7 +382,9 @@ export const HomeMobile: React.FC = () => {
               <IconButton
                 className={styles.eventCarouselArrow}
                 aria-label="האירוע הבא"
-                disabled={selectedUpcomingEventIndex === upcomingEvents.length - 1}
+                disabled={
+                  selectedUpcomingEventIndex === upcomingEvents.length - 1
+                }
                 onClick={(event) => handleUpcomingEventStep(event, 1)}
               >
                 <ChevronLeftIcon />
@@ -336,9 +408,7 @@ export const HomeMobile: React.FC = () => {
           >
             <Box>
               <Typography className={styles.eventItemName}>
-                {activeActivity
-                  ? "יש פעילות פתוחה"
-                  : "ניהול פעילות"}
+                {activeActivity ? "יש פעילות פתוחה" : "ניהול פעילות"}
               </Typography>
               <Typography className={styles.eventItemDate}>
                 {activeActivity
@@ -443,7 +513,8 @@ export const HomeMobile: React.FC = () => {
                   fontWeight: 700,
                   borderRadius: "14px",
                   textTransform: "none",
-                  boxShadow: "var(--shadow-sm, 0 3px 12px rgba(16, 24, 40, 0.07))",
+                  boxShadow:
+                    "var(--shadow-sm, 0 3px 12px rgba(16, 24, 40, 0.07))",
                   transition: "transform 0.18s ease, box-shadow 0.18s ease",
                   "&:hover": {
                     bgcolor: "var(--color-primary-dark)",
@@ -453,30 +524,37 @@ export const HomeMobile: React.FC = () => {
                   "&:active": { transform: "scale(0.98)" },
                 }}
               >
-                {isActivityPanelOpen
-                  ? "סגור"
-                  : "התחלת פעילות"}
+                {isActivityPanelOpen ? "סגור" : "התחלת פעילות"}
               </Button>
 
               {isActivityPanelOpen && (
-                <Box sx={{ mt: 2 }}>
+                <Box
+                  sx={{
+                    mt: 2,
+                    "& .MuiOutlinedInput-root, & .MuiButton-root": {
+                      borderRadius: "4px",
+                    },
+                  }}
+                >
                   <TextField
                     select
                     fullWidth
-                    label="אירוע"
+                    label="פעילות / אירוע"
                     value={selectedEventId}
-                    onChange={(event) => setSelectedEventId(event.target.value)}
+                    onChange={(event) => {
+                      setSelectionTouched(true);
+                      setSelectedEventId(event.target.value);
+                    }}
                     sx={{ mb: 2 }}
                   >
-                    {upcomingEvents.map((event: IEvent) => (
+                    {activityOptions.map((event) => (
                       <MenuItem key={event.id} value={event.id}>
                         {decodeUnicodeEscapes(event.name)}{" "}
                         {event.eventType
                           ? `• ${
                               decodeUnicodeEscapes(
                                 EVENT_TYPES[event.eventType]?.label,
-                              ) ||
-                              event.eventType
+                              ) || event.eventType
                             }`
                           : ""}
                       </MenuItem>
@@ -488,7 +566,9 @@ export const HomeMobile: React.FC = () => {
                     fullWidth
                     label="חניך"
                     value={selectedTraineeId}
-                    onChange={(event) => setSelectedTraineeId(event.target.value)}
+                    onChange={(event) =>
+                      setSelectedTraineeId(event.target.value)
+                    }
                   >
                     {allowedTrainees.map((trainee) => (
                       <MenuItem key={trainee.id} value={trainee.id}>
@@ -505,14 +585,29 @@ export const HomeMobile: React.FC = () => {
                       : "אין חניך משויך כברירת מחדל, לכן צריך לבחור חניך לפני תחילת הפעילות."}
                   </Typography>
 
-                  {upcomingEvents.length === 0 && (
-                    <Typography sx={{ mt: 1.25, fontSize: 12, color: "#6B7280" }}>
+                  {selectedRecurring && (
+                    <FormControlLabel
+                      label="אני מאשר/ת שגם החניך נוכח במפגש"
+                      control={
+                        <Checkbox
+                          checked={confirmTrainee}
+                          onChange={(_, checked) => setConfirmTrainee(checked)}
+                        />
+                      }
+                    />
+                  )}
+                  {activityOptions.length === 0 && (
+                    <Typography
+                      sx={{ mt: 1.25, fontSize: 12, color: "#6B7280" }}
+                    >
                       אין אירועים זמינים להתחלת פעילות.
                     </Typography>
                   )}
 
                   {allowedTrainees.length === 0 && (
-                    <Typography sx={{ mt: 1.25, fontSize: 12, color: "#6B7280" }}>
+                    <Typography
+                      sx={{ mt: 1.25, fontSize: 12, color: "#6B7280" }}
+                    >
                       אין חניכים זמינים לבחירה כרגע.
                     </Typography>
                   )}
@@ -540,8 +635,10 @@ export const HomeMobile: React.FC = () => {
                     disabled={
                       startActivityMutation.isPending ||
                       !selectedEventId ||
-                      !allowedTrainees.some(trainee => trainee.id === selectedTraineeId) ||
-                      upcomingEvents.length === 0 ||
+                      !allowedTrainees.some(
+                        (trainee) => trainee.id === selectedTraineeId,
+                      ) ||
+                      activityOptions.length === 0 ||
                       allowedTrainees.length === 0
                     }
                     onClick={() => startActivityMutation.mutate()}
@@ -591,4 +688,3 @@ const invalidateActivityQueries = (
     });
   }
 };
-
