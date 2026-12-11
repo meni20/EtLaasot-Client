@@ -21,6 +21,7 @@ import {
 import { createServerAxiosInstance } from "../../../config/axiosInstance";
 import { useBranch } from "../../../contexts/useBranch";
 import { RecurringRegistrationTable } from "./RecurringRegistrationTable";
+import { MentorAssignments } from "../MentorAssignmentPage/MentorAssignments";
 
 type Activity = {
   id: string;
@@ -89,8 +90,6 @@ export function RecurringActivities() {
     archived: boolean;
   } | null>(null);
   const [userId, setUserId] = useState("");
-  const [mentorId, setMentorId] = useState("");
-  const [traineeId, setTraineeId] = useState("");
   const [date, setDate] = useState("");
   const [attendance, setAttendance] = useState<Member[]>([]);
   const today = new Intl.DateTimeFormat("en-CA", {
@@ -127,7 +126,7 @@ export function RecurringActivities() {
     void load().catch(() => setError("טעינת הפעילויות נכשלה"));
   }, [load]);
   useEffect(()=>{
-    if(tab!==0||busy||!id)return;
+    if((tab!==0&&tab!==1)||busy||!id)return;
     const refresh=()=>void load().catch(()=>setError('רענון הרישום נכשל'));
     window.addEventListener('recurring:changed',refresh);window.addEventListener('focus',refresh);
     const timer=window.setInterval(refresh,10000);
@@ -174,12 +173,6 @@ export function RecurringActivities() {
   }, [id, date, tab, busy]);
   const activity = detail?.activity;
   const disabled = busy || !!activity?.archived;
-  const people = (role: number) =>
-    detail?.roster.filter((member) =>
-      detail.candidates.some(
-        (person) => person.id === member.userId && person.roleId === role,
-      ),
-    ) ?? [];
   return (
     <Box
       dir="rtl"
@@ -349,65 +342,13 @@ export function RecurringActivities() {
               </>
             )}
             {tab === 1 && (
-              <>
-                <Stack direction="row" gap={1} flexWrap="wrap">
-                  {[
-                    [mentorId, setMentorId, 1, "מתנדב"],
-                    [traineeId, setTraineeId, 2, "חניך"],
-                  ].map(([value, setValue, role, label]) => (
-                    <TextField
-                      key={String(role)}
-                      select
-                      label={String(label)}
-                      value={value as string}
-                      onChange={(event) =>
-                        (setValue as (value: string) => void)(
-                          event.target.value,
-                        )
-                      }
-                      sx={{ minWidth: 220 }}
-                    >
-                      {people(Number(role)).map((member) => (
-                        <MenuItem key={member.id} value={member.userId}>
-                          {member.user.name}
-                        </MenuItem>
-                      ))}
-                    </TextField>
-                  ))}
-                  <Button
-                    disabled={disabled || !mentorId || !traineeId}
-                    onClick={() =>
-                      void run(() =>
-                        act({ action: "pair", mentorId, traineeId }),
-                      )
-                    }
-                  >
-                    שיבוץ
-                  </Button>
-                </Stack>
-                {detail.participants.paired.map((pair) => (
-                  <Stack
-                    direction="row"
-                    alignItems="center"
-                    gap={2}
-                    key={pair.id}
-                  >
-                    <Typography>
-                      {pair.mentor.name} ← {pair.trainee.name}
-                    </Typography>
-                    <Button
-                      disabled={disabled}
-                      onClick={() =>
-                        void run(() =>
-                          act({ action: "unpair", pairingId: pair.id }),
-                        )
-                      }
-                    >
-                      ביטול שיבוץ
-                    </Button>
-                  </Stack>
-                ))}
-              </>
+              <MentorAssignments
+                key={activity.id}
+                branchId={activity.branch_id}
+                registeredUserIds={detail.roster.map(member => member.userId)}
+                disabled={disabled}
+                embedded
+              />
             )}
             {tab === 2 && (
               <>
