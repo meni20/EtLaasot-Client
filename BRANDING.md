@@ -1,6 +1,6 @@
 # Environment-based branding — local review
 
-Shared infrastructure adapted in a separate worktree on origin/dev eac9b47eb1d475b36d1e4d36820f9eed5fde1d01 from the reviewed origin/main branding worktree. The source worktree is preserved. This release targets Client DEV only; Production, main, Server, Documents and databases remain untouched.
+Prepared on origin/main 91d8476af2c6ede44749f4bb626f1654111f61f1. This authorized release promotes the prepared branding changes to Client main only, without merging dev. All 29 runtime/asset/test files match the shared DEV infrastructure at e92cb497110f27b2e287ef2baef9e2cd978c6609; only this documentation differs. Server, Documents and databases require no changes.
 
 ## Architecture
 
@@ -14,8 +14,8 @@ Production SVG/icons from the prior local logo work are preserved. Files remain 
 
 ## Railway settings
 
-- DEV Client: `VITE_BRAND_THEME=legacy`, explicitly configured for this authorized DEV rollout.
-- Future Production Client release requires `VITE_BRAND_THEME=production`; do not configure or deploy Production as part of the DEV rollout.
+- DEV Client: `VITE_BRAND_THEME=legacy`.
+- Production Client: `VITE_BRAND_THEME=production`.
 - Preserve existing API URLs, registration flags and all other environment settings.
 - These are build-time values: changing them requires a new Client build.
 - No Server, Documents or database setting/migration is needed.
@@ -23,18 +23,24 @@ Production SVG/icons from the prior local logo work are preserved. Files remain 
 ## Verification
 
 - Both profile builds, TypeScript and targeted lint passed.
-- 28 focused tests passed, covering registration, approval/signature rules, access blocking, attendance retries, update protection, and: profile selection, full legacy color/CSS/image snapshots, invalid/mixed environment rejection, Production text contrast and the existing registration environment boundary.
+- Five focused tests passed: profile selection, full legacy color/CSS/image snapshots, invalid/mixed environment rejection, Production text contrast and the existing registration environment boundary.
 - Actual Vite Production builds rejected missing, legacy and invalid profile settings before output generation.
 - Artifact checks verify unchanged legacy image/ICO/Push bytes, Production-only assets, favicon/Apple/manifest/Push selection, unchanged PWA identity, current precache hashes, and no source PDFs.
 - Local Chrome previews cover 1440px desktop and 390px mobile login/application screens using fictional, browser-intercepted API data; no requests reach DEV or Production APIs. They check CSS colors, JS errors and horizontal overflow.
-- Pixel comparisons against a fresh origin/dev build using the same Railway DEV Vite settings were identical for six captured screens: login, application and registration entry at desktop/mobile sizes. Registration switching preserved national ID and branch; recovery-code input remained functional. This proves the covered views, not an exhaustive visual audit of every screen or every OS-installed PWA.
+- Pixel comparisons against the prior legacy build were identical for the four captured screens. This proves the covered views, not an exhaustive visual audit of every screen or every OS-installed PWA.
 - Existing bundle-size warnings remain. No service-worker reload/unsaved-form protection was changed.
 
 Commands: `node --experimental-strip-types --test tests/production-branding.test.ts tests/registration-production-environment.test.ts`; `npm run build` with the selected environment; `node scripts/check-branding-build.mjs legacy|production <output-directory>`.
 
-## Future promotion and merge safety
+## Shared DEV/main mechanism
 
-The shared code is now prepared for Client dev with legacy branding. Keep dev's own API/build configuration. A future approved main release should use this same shared code and set Production Client to production before building. Run both builds/artifact checks and the legacy visual comparisons before merging. Do not copy main wholesale over dev or overwrite active feature work. Both branches should ultimately contain the same profiles and selection code; environment configuration supplies their different look. Keeping these checks in the release workflow detects removal/bypass of the mechanism; Git itself cannot prevent arbitrary future edits.
+DEV already contains the shared mechanism at e92cb497110f27b2e287ef2baef9e2cd978c6609 with VITE_BRAND_THEME=legacy. Production uses the same code with VITE_BRAND_THEME=production. Keep environment configuration separate and run both profile/artifact checks before future promotions. Do not overwrite ongoing feature work or weaken the explicit Production configuration gate.
+
+## Production release verification and rollback
+
+28 focused tests, both profile builds, TypeScript and targeted lint passed. Local browser checks cover login, application and registration entry at desktop/mobile sizes using synthetic intercepted API responses. The prior Production source (91d8476af2c6ede44749f4bb626f1654111f61f1) also built successfully with the Production settings and the new brand variable, confirming source rollback compatibility.
+
+Previous Production deployment: 220e26a7-3eee-4eae-aea3-db48ca93f0a1. Rollback is available via railway redeploy --commit 91d8476af2c6ede44749f4bb626f1654111f61f1 --project e950a261-d932-48c2-bc19-86287cb374ef --environment b5bc66a8-10fd-45ac-af6b-99a84c84a338 --service b9306c97-9da0-45f1-abdb-e8eddf842e2d --yes. This selects the prior Client source only; no database action or Git reset is needed. Preserve all existing environment variables. No rollback was executed.
 
 ## Changed files (including the previously prepared logo changes)
 
