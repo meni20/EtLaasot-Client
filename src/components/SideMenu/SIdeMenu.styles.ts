@@ -1,218 +1,137 @@
 import { makeStyles } from "@mui/styles";
-import {
-  COLLAPSED_DRAWER_WIDTH,
-  DRAWER_WIDTH,
-} from "./SideMenu.interface";
 
 export const useSideMenuStyles = makeStyles({
-  drawerPaper: {
-    width: DRAWER_WIDTH,
-    maxWidth: "min(250px, calc(100vw - 16px))",
-    borderRadius: "0 0 0 20px",
-    background: "rgba(251, 248, 251, 0.82)",
-    backdropFilter: "blur(24px) saturate(170%)",
-    WebkitBackdropFilter: "blur(24px) saturate(170%)",
-    boxShadow: "-18px 0 36px rgba(45, 35, 43, 0.16)",
-    direction: "rtl" as const,
-    overflow: "hidden",
-    borderInlineEnd: "1px solid rgba(var(--color-primary-rgb), 0.14)",
-    right: "0 !important",
-    left: "auto !important",
-    transformOrigin: "right center",
-    transition:
-      "box-shadow var(--transition-normal, 180ms ease), background-color var(--transition-normal, 180ms ease)",
-    "@media (max-width: 767px)": {
-      paddingTop: "env(safe-area-inset-top, 0px)",
-      background: "var(--color-surface)",
-    },
-    "@media (min-width: 1024px)": {
-      top: "calc(env(safe-area-inset-top, 0px) + var(--shell-top-inset, 68px)) !important",
-      bottom: "0 !important",
-      height: "auto !important",
-      borderRadius: "0 0 0 18px",
-      boxShadow: "-10px 0 28px rgba(45, 35, 43, 0.12)",
-    },
-  },
-  collapsedDrawerPaper: {
-    width: `${COLLAPSED_DRAWER_WIDTH}px !important`,
-  },
-  list: {
-    height: "100%",
-    display: "flex",
-    flexDirection: "column" as const,
-    gap: 4,
-    padding: "14px 12px calc(env(safe-area-inset-bottom, 0px) + 16px)",
-    overflowY: "auto" as const,
-    overscrollBehavior: "contain" as const,
-  },
-  bottomListItem: {
-    borderTop: "1px solid var(--color-border-subtle)",
-  },
-  menuItemContainer: {
-    display: "block",
-    flex: "0 0 auto",
-    listStyle: "none",
-  },
-  bottomMenuItem: {
-    marginTop: "auto !important",
-  },
-  nestedList: {
-    display: "block !important",
-    height: "auto !important",
-    padding: "3px 0 5px !important",
-    overflow: "visible !important",
-  },
-  nestedListItemButton: {
-    minHeight: "42px !important",
-    borderRadius: "10px !important",
-    "& $listItemText .MuiListItemText-primary": {
-      fontSize: "0.88rem",
-      fontWeight: 650,
-    },
-  },
-  expandIcon: {
-    flexShrink: 0,
-    marginInlineStart: 4,
-    color: "var(--color-text-secondary)",
-    fontSize: "1.15rem !important",
-  },
-  collapsedList: {
-    padding: "14px 8px calc(env(safe-area-inset-bottom, 0px) + 16px)",
-    alignItems: "center",
-  },
-  listItemButton: {
-    borderRadius: 12,
-    margin: 0,
-    minHeight: 48,
-    padding: "8px 14px",
-    color: "#342b33",
-    justifyContent: "flex-start",
-    textAlign: "right" as const,
-    transition:
-      "background-color var(--transition-normal, 180ms ease), color var(--transition-normal, 180ms ease), transform var(--transition-fast, 140ms ease)",
-    "&:focus-visible": {
-      outline: "2px solid rgba(var(--color-primary-rgb), 0.42)",
-      outlineOffset: 2,
-    },
-    "&:active": {
-      transform: "scale(0.98)",
-    },
-    "&.Mui-selected": {
-      backgroundColor: "var(--color-primary-selected)",
-      color: "var(--color-primary-dark)",
-    },
-    "@media (hover: hover) and (pointer: fine)": {
-      "&:hover": {
-        backgroundColor: "var(--color-primary-soft)",
-        color: "var(--color-primary-dark)",
-        transform: "translateX(-2px)",
-        "& .MuiListItemIcon-root": {
-          color: "var(--color-primary)",
-        },
-      },
-      "&.Mui-selected:hover": {
-        backgroundColor: "var(--color-primary-selected)",
-      },
-    },
-  },
-  collapsedListItemButton: {
-    width: 48,
-    height: 48,
-    minHeight: "48px !important",
-    padding: "0 !important",
-    justifyContent: "center",
-    borderRadius: "14px !important",
-    "&:active": {
-      transform: "scale(0.96)",
-    },
-  },
-  activeListItem: {
-    boxShadow: "inset -4px 0 0 var(--color-brand)",
-    fontWeight: 800,
-  },
-  listItemText: {
-    margin: 0,
-    textAlign: "right" as const,
-    "& .MuiListItemText-primary": {
-      fontFamily: "inherit",
-      fontWeight: 700,
-      fontSize: "0.95rem",
-      letterSpacing: 0,
-    },
-  },
-  collapsedListItemText: {
-    width: 0,
-    opacity: 0,
-    overflow: "hidden",
+  paper: {
+    height: "100dvh !important",
+    maxHeight: "100dvh !important",
     margin: "0 !important",
-    pointerEvents: "none" as const,
-    transition: "opacity var(--transition-fast, 140ms ease)",
+    background: "var(--color-canvas)",
+    color: "var(--color-text)",
+    borderRadius: "0 !important",
+    direction: "rtl",
+    overflow: "hidden",
   },
-  listItemIcon: {
-    minWidth: 40,
-    color: "var(--color-primary)",
-    transition: "color var(--transition-fast, 140ms ease)",
-    justifyContent: "center",
-    "& svg": {
-      fontSize: "1.25rem",
-    },
+  header: {
+    flexShrink: 0,
+    background: "var(--color-surface)",
+    borderBottom: "1px solid var(--color-border-subtle)",
+    padding: "calc(env(safe-area-inset-top, 0px) + 16px) max(20px, env(safe-area-inset-right, 0px)) 20px max(20px, env(safe-area-inset-left, 0px))",
   },
-  collapsedListItemIcon: {
-    minWidth: "0 !important",
-    width: 48,
-    height: 48,
+  toolbar: {
+    maxWidth: 1120,
+    margin: "0 auto",
+    display: "flex",
     alignItems: "center",
+    justifyContent: "space-between",
+    gap: 16,
+  },
+  logo: {
+    objectFit: "contain",
+    objectPosition: "right center",
+    maxWidth: "min(200px, 60vw)",
+    height: 44,
+  },
+  closeButton: {
+    width: 44,
+    height: 44,
+    borderRadius: "4px !important",
+    color: "var(--color-primary) !important",
+    border: "1px solid var(--color-border-subtle) !important",
+  },
+  headingRow: {
+    maxWidth: 1120,
+    margin: "20px auto 0",
+    display: "flex",
+    alignItems: "center",
+    gap: 16,
+    minHeight: 44,
+  },
+  title: {
+    fontSize: "clamp(1.25rem, 3vw, 1.65rem) !important",
+    fontWeight: "750 !important",
+    lineHeight: "1.4 !important",
+    margin: 0,
+  },
+  backButton: {
+    flexShrink: 0,
+    minHeight: 44,
+    gap: 8,
+    borderRadius: "4px !important",
+    color: "var(--color-primary) !important",
+  },
+  scrollArea: {
+    minHeight: 0,
+    flex: 1,
+    overflowY: "auto",
+    overscrollBehavior: "contain",
+    padding: "24px max(20px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px))",
+  },
+  grid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fill, minmax(144px, 1fr))",
+    alignContent: "start",
+    gap: 16,
+    maxWidth: 1120,
+    padding: 0,
+    margin: "0 auto",
+    listStyle: "none",
+    "@media (max-width: 599px)": {
+      gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+      gap: 12,
+    },
+  },
+  gridItem: { minWidth: 0 },
+  tile: {
+    width: "100%",
+    aspectRatio: "1 / 1",
+    boxSizing: "border-box",
+    display: "flex !important",
+    flexDirection: "column",
     justifyContent: "center",
-  },
-  "@media (max-width: 767px)": {
-    drawerPaper: {
-      width: "min(86vw, 320px)",
-      maxWidth: "calc(100vw - 16px)",
-      borderRadius: "0 0 0 22px",
+    gap: 14,
+    padding: "16px !important",
+    position: "relative",
+    border: "1px solid var(--color-border-subtle) !important",
+    borderRadius: "4px !important",
+    background: "var(--color-surface) !important",
+    color: "var(--color-text) !important",
+    transition: "background-color 140ms ease, border-color 140ms ease",
+    "&.Mui-focusVisible": {
+      outline: "3px solid var(--color-primary)",
+      outlineOffset: 3,
     },
-    listItemButton: {
-      minHeight: 48,
-    },
-  },
-  "@media (min-width: 1024px)": {
-    listItemButton: {
-      // MUI's ListItemButton sets flex-grow: 1. Inside the full-height
-      // desktop column list that makes every navigation item share the spare
-      // height. Keep each button content-sized so only Settings' auto margin
-      // consumes the remaining space.
-      flexGrow: "0 !important",
-      flexShrink: "0 !important",
-      flexBasis: "auto !important",
-    },
-  },
-  "@media (prefers-reduced-motion: reduce)": {
-    drawerPaper: {
-      transition: "none",
-    },
-    list: {
-      transition: "none",
-    },
-    listItemButton: {
-      transition: "background-color 120ms ease, color 120ms ease",
+    "&:active": { background: "var(--color-primary-selected) !important" },
+    "@media (hover: hover)": {
       "&:hover": {
-        transform: "none",
-      },
-      "&:active": {
-        transform: "none",
+        background: "var(--color-primary-soft) !important",
+        borderColor: "var(--color-primary) !important",
       },
     },
-    collapsedListItemText: {
-      transition: "none",
-    },
-    listItemIcon: {
-      transition: "none",
-    },
+    "@media (max-width: 359px)": { gap: 10, padding: "12px !important" },
+    "@media (prefers-reduced-motion: reduce)": { transition: "none" },
   },
-  "@media (prefers-reduced-transparency: reduce)": {
-    drawerPaper: {
-      background: "#fbf8fb",
-      backdropFilter: "none",
-      WebkitBackdropFilter: "none",
-    },
+  activeTile: {
+    background: "var(--color-primary-selected) !important",
+    borderColor: "var(--color-primary) !important",
+  },
+  icon: {
+    color: "var(--color-primary)",
+    display: "flex",
+    "& svg": { fontSize: 32 },
+  },
+  label: {
+    fontFamily: "inherit !important",
+    fontWeight: "700 !important",
+    fontSize: "clamp(0.875rem, 1.3vw, 1rem) !important",
+    lineHeight: "1.45 !important",
+    textAlign: "center",
+    overflowWrap: "anywhere",
+  },
+  categoryArrow: {
+    position: "absolute",
+    insetInlineEnd: 10,
+    top: 10,
+    fontSize: "14px !important",
+    color: "var(--color-text-secondary)",
   },
 });

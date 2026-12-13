@@ -51,11 +51,12 @@ const Navbar: React.FC<NavbarProps> = ({ onMenuClick, title, menuOpen }) => {
                 <HomeRoundedIcon fontSize="small" />
               </IconButton>
             </Tooltip>
-            <Tooltip title={menuOpen ? "צמצום תפריט" : "פתיחת תפריט"}>
+            <Tooltip title={menuOpen ? "תפריט פתוח" : "פתיחת תפריט"}>
               <IconButton
                 className={classes.menuIconBox}
                 onClick={onMenuClick}
-                aria-label={menuOpen ? "צמצום תפריט" : "פתיחת תפריט"}
+                aria-label="פתיחת תפריט"
+                aria-haspopup="dialog"
                 aria-controls="app-side-menu"
                 aria-expanded={menuOpen ?? false}
                 size="small"
