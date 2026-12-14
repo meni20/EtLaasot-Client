@@ -34,8 +34,10 @@ for (const width of [1280, 390]) {
     expect(bounds!.height).toBe(900);
     expect(await dialog.evaluate((element) => getComputedStyle(element).direction)).toBe("rtl");
     expect(await nav.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-    for (const label of ["בית", "מתנדבים", "חניכים", "קבצים", "שיבוץ חונכים", "דיווחי פעילות", "ארכיון", "דוחות אירוע", "הצעות מחיר", "חומרים לפרסום", "טפסי עמותה ונהלים", "סלי מזון ותווי קנייה", "פעילויות", "גיוס ציוד וספקים כללי", "תקציב", "תעריפי פעילות שנתית", "הגדרות"])
+    for (const label of ["בית", "משתמשים", "קבצים", "דיווחי פעילות", "ארכיון", "דוחות אירוע", "הצעות מחיר", "טפסי עמותה ונהלים", "סלי מזון ותווי קנייה", "פעילויות", "גיוס ציוד וספקים כללי", "תקציב", "הגדרות"])
       await expect(nav.getByRole("button", { name: label, exact: true })).toHaveCount(1);
+    for (const label of ["מתנדבים", "חניכים וטפסים", "ניהול הרשמות", "שיבוץ חונכים", "תעריפי פעילות שנתית", "חומרים לפרסום"])
+      await expect(nav.getByRole("button", { name: label, exact: true })).toHaveCount(0);
     await expect(nav.getByRole("button", { name: "סקירה ארגונית" })).toHaveCount(0);
     const tiles = nav.locator("li > button");
     for (const tile of await tiles.all()) {
@@ -45,6 +47,14 @@ for (const width of [1280, 390]) {
     }
     await expect(nav.getByRole("button", { name: "ארכיון", exact: true })).toHaveAttribute("aria-current", "page");
     await page.screenshot({ path: `../.tmp/navigation-grid-${width}.png`, fullPage: true });
+    await nav.getByRole("button", { name: "משתמשים", exact: true }).click();
+    await expect(nav.getByRole("button")).toHaveCount(4);
+    for (const label of ["מתנדבים", "חניכים וטפסים", "ניהול הרשמות", "שיבוץ חונכים"])
+      await expect(nav.getByRole("button", { name: label, exact: true })).toBeVisible();
+    await nav.getByRole("button", { name: "חניכים וטפסים", exact: true }).click();
+    await expect(page).toHaveURL(/\/trainee$/);
+    await expect(dialog).toBeHidden();
+    await trigger.click();
     await nav.getByRole("button", { name: "פעילויות", exact: true }).click();
     await expect(dialog.getByRole("heading", { name: "פעילויות", exact: true })).toBeFocused();
     await expect(nav.getByRole("button")).toHaveCount(2);
@@ -60,9 +70,9 @@ for (const width of [1280, 390]) {
     await expect(dialog).toBeHidden();
     await trigger.click();
     await nav.getByRole("button", { name: "תקציב", exact: true }).click();
-    await expect(nav.getByRole("button")).toHaveCount(4);
-    await nav.getByRole("button", { name: "קופה קטנה", exact: true }).click();
-    await expect(page).toHaveURL(/\/administration\/budget\/petty-cash$/);
+    await expect(nav.getByRole("button")).toHaveCount(5);
+    await nav.getByRole("button", { name: "תעריפי פעילות שנתית", exact: true }).click();
+    await expect(page).toHaveURL(/\/administration\/annual-activity-rates$/);
     await trigger.click();
     await dialog.getByRole("button", { name: "סגירת תפריט" }).click();
     await expect(dialog).toBeHidden();
