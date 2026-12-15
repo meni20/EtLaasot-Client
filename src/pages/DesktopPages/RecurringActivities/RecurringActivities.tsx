@@ -20,6 +20,7 @@ import {
 } from "@mui/material";
 import { createServerAxiosInstance } from "../../../config/axiosInstance";
 import { useBranch } from "../../../contexts/useBranch";
+import { RecurringAttendanceTable } from "./RecurringAttendanceTable";
 import { RecurringRegistrationTable } from "./RecurringRegistrationTable";
 import { MentorAssignments } from "../MentorAssignmentPage/MentorAssignments";
 
@@ -91,7 +92,7 @@ export function RecurringActivities() {
   } | null>(null);
   const [userId, setUserId] = useState("");
   const [date, setDate] = useState("");
-  const [attendance, setAttendance] = useState<Member[]>([]);
+  const [, setAttendance] = useState<Member[]>([]);
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Jerusalem",
     year: "numeric",
@@ -147,30 +148,6 @@ export function RecurringActivities() {
   };
   const act = (body: Record<string, unknown>) =>
     api.post<Member[]>(`/${id}/actions`, body);
-  useEffect(() => {
-    if (tab !== 2 || !id || !date || busy) return;
-    let active = true;
-    const refresh = async () => {
-      try {
-        const [members, current] = await Promise.all([
-          api.get<Member[]>(`/${id}/attendance`, { params: { date } }),
-          api.get<Detail>(`/${id}`),
-        ]);
-        if (active) {
-          setAttendance(members.data);
-          setDetail(current.data);
-        }
-      } catch {
-        /* An unopened session has no attendance yet. */
-      }
-    };
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), 5000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [id, date, tab, busy]);
   const activity = detail?.activity;
   const disabled = busy || !!activity?.archived;
   return (
@@ -389,63 +366,7 @@ export function RecurringActivities() {
                   המסך מתעדכן אוטומטית כל 5 שניות. סימון ידני נשמר גם לאחר דיווח
                   מהנייד.
                 </Typography>
-                {attendance.map((member) => (
-                  <Box
-                    key={member.id}
-                    sx={{
-                      borderBottom: "1px solid var(--color-border-subtle)",
-                      py: 1,
-                    }}
-                  >
-                    <FormControlLabel
-                      key={member.id}
-                      label={`${member.user.name} · ${member.checkedIn ? "נוכח/ת" : "טרם סומנה נוכחות"}${member.attendanceManual ? " · תיקון ידני" : ""}`}
-                      control={
-                        <Checkbox
-                          disabled={disabled}
-                          checked={member.checkedIn}
-                          onChange={(_, present) =>
-                            void run(async () =>
-                              setAttendance(
-                                (
-                                  await act({
-                                    action: "attendance",
-                                    date,
-                                    userId: member.userId,
-                                    present,
-                                  })
-                                ).data,
-                              ),
-                            )
-                          }
-                        />
-                      }
-                    />
-                    {member.pairedTrainee && (
-                      <Typography variant="body2">
-                        חניך משובץ: {member.pairedTrainee.name}
-                      </Typography>
-                    )}
-                    {member.reports?.map((report) => (
-                      <Typography key={report.id} variant="body2">
-                        התחלה:{" "}
-                        {new Date(report.startTime).toLocaleString("he-IL", {
-                          timeZone: "Asia/Jerusalem",
-                        })}{" "}
-                        · סיום:{" "}
-                        {report.endTime
-                          ? new Date(report.endTime).toLocaleString("he-IL", {
-                              timeZone: "Asia/Jerusalem",
-                            })
-                          : "פעילות פעילה"}{" "}
-                        · משך:{" "}
-                        {report.durationMinutes !== null
-                          ? `${report.durationMinutes} דקות`
-                          : "בתהליך"}
-                      </Typography>
-                    ))}
-                  </Box>
-                ))}
+                <RecurringAttendanceTable activityId={id!} branchId={activity.branch_id} disabled={disabled} refreshKey={detail} />
               </>
             )}
             {tab > 2 && <Typography>התוכן יתווסף בשלב הבא</Typography>}
