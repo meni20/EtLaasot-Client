@@ -224,7 +224,7 @@ function LegacyTwoStepLogin({
                 busy || !identifier || (step === "PASSWORD" && !password)
               }
             >
-              {busy ? "ממשיך…" : step === "ID" ? "המשך" : "התחבר"}
+              {busy ? "ממשיך…" : step === "ID" ? error ? "ניסיון נוסף" : "המשך" : "התחבר"}
             </Button>
           )}
           <PwaInstallButton />
