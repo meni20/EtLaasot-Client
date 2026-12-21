@@ -31,7 +31,7 @@ export default defineConfig({
         // Sources live outside public, so DEV builds do not ship these assets.
         const assets = new URL('./branding/production/', import.meta.url)
         for (const name of readdirSync(assets)) {
-          if (!/\.(svg|png|ico)$/.test(name))
+          if (!/\.(svg|png|ico|jpe?g)$/.test(name))
             throw new Error('Unexpected branding asset')
           this.emitFile({
             type: 'asset',

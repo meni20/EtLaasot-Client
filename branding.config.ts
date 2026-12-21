@@ -47,9 +47,9 @@ export function selectBranding(env: Record<string, string | undefined>) {
           light: legacyColors.brandSoft,
           contrastText: "#FFFFFF",
         },
-    loginLogo: production ? `${prefix}logo.svg` : "/etlaasot-favicon.png",
+    loginLogo: production ? `${prefix}logo.jpeg` : "/etlaasot-favicon.png",
     navbarLogo: production
-      ? `${prefix}logo.svg`
+      ? `${prefix}logo.jpeg`
       : "/et-laasot-bat-yam-logo.png",
     navbarAlt: production ? "עת לעשות" : "עת לעשות בת ים",
     favicon: `${prefix}favicon.ico`,
