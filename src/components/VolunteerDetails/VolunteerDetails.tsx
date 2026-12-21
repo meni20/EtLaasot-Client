@@ -193,6 +193,7 @@ export const VolunteerDetails: React.FC<IVolunteerDetailsProps> = ({
   onUserUpdated,
   showParentName = false,
   allowBranchAdminPromotion = false,
+  showRecurringMemberships = true,
 }) => {
   const classes = useVolunteerDetailsStyles();
   const queryClient = useQueryClient();
@@ -1005,7 +1006,7 @@ export const VolunteerDetails: React.FC<IVolunteerDetailsProps> = ({
             />
           </Box>
 
-          {open && selectedUser.isActive !== false && selectedUser.branchId && authUser?.roles.some(role=>[10000,10001].includes(role.roleId)) && (
+          {showRecurringMemberships && open && selectedUser.isActive !== false && selectedUser.branchId && authUser?.roles.some(role=>[10000,10001].includes(role.roleId)) && (
             <RecurringMembershipsSection key={`${selectedUser.id}/${selectedUser.branchId}`} userId={selectedUser.id} branchId={selectedUser.branchId}/>
           )}
 

@@ -8,4 +8,5 @@ export interface IVolunteerDetailsProps {
   onUserUpdated?: (user: IUser) => void;
   showParentName?: boolean;
   allowBranchAdminPromotion?: boolean;
+  showRecurringMemberships?: boolean;
 }
