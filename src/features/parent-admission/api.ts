@@ -153,6 +153,7 @@ export function createApplicantClient<T extends RegistrationType = "TRAINEE">(
           method,
           url: path,
           data: body,
+          ...(path === "/auth/identify" ? { timeout: 7000 } : {}),
           headers: token ? { "X-Applicant-Session": token } : {},
         })
       ).data;

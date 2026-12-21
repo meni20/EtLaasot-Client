@@ -136,7 +136,9 @@ export function UnifiedEntry({
             ? "לא ניתן לפתוח בקשה נוספת. נסו להיכנס מחדש או פנו למנהל הסניף."
             : e instanceof RegistrationError && e.status === 400
               ? "בדקו את הפרטים ואת דרישות הסיסמה ונסו שוב."
-              : "לא ניתן להמשיך עם הפרטים שהוזנו. בדקו אותם ונסו שוב.",
+              : step === "ID"
+                ? "לא ניתן לבדוק את תעודת הזהות כרגע. נסו שוב."
+                : "לא ניתן להמשיך עם הפרטים שהוזנו. בדקו אותם ונסו שוב.",
       );
       setPassword("");
       setConfirmation("");
@@ -363,7 +365,7 @@ export function UnifiedEntry({
               variant="contained"
               disabled={busy || !client}
             >
-              {busy ? "ממשיך…" : "המשך"}
+              {busy ? "ממשיך…" : error && step === "ID" ? "ניסיון נוסף" : "המשך"}
             </Button>
           )}
         </Stack>
