@@ -28,8 +28,9 @@ export type UserListStatus = "active" | "archived" | "all";
 export interface IBranchManager {
   id: string;
   name: string;
-  branchId: string;
+  branchId: string | null;
   branchName: string;
+  isSuperAdmin?: boolean;
 }
 
 export class UserService {

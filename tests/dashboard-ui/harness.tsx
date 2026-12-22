@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { CssBaseline, ThemeProvider } from "@mui/material";
+import { Box, CssBaseline, ThemeProvider } from "@mui/material";
 import { theme } from "../../src/theme/them";
 import createCache from "@emotion/cache";
 import { CacheProvider } from "@emotion/react";
@@ -14,8 +14,11 @@ import { BranchContext } from "../../src/contexts/useBranch";
 import { AppShell } from "../../src/components/Shell/AppShell";
 import { SuperAdminDashboardPage } from "../../src/pages/DesktopPages/SuperAdminDashboardPage/SuperAdminDashboard";
 import "../../src/index.css";
+import { AdministrativeDocuments } from "../../src/components/DocumentManager/AdministrativeDocuments";
+import { ManagersPage } from "../../src/pages/DesktopPages/ManagersPage/ManagersPage";
 
 export function Harness() {
+  const view = new URLSearchParams(window.location.search).get("view");
   const [branch, setBranch] = useState("branch-a");
   const location = useLocation();
   const roleId = new URLSearchParams(window.location.search).has("branchAdmin")
@@ -63,7 +66,15 @@ export function Harness() {
         <AppShell>
           <output aria-label="מסלול נוכחי">{location.pathname}</output>
           <output aria-label="סניף נוכחי">{branch}</output>
-          {roleId === 10001 && <SuperAdminDashboardPage />}
+          {view === "documents" ? (
+            <Box sx={{ pt: 12, px: 3 }}>
+              <AdministrativeDocuments category="forms-and-procedures" />
+            </Box>
+          ) : view === "managers" ? (
+            <ManagersPage />
+          ) : (
+            roleId === 10001 && <SuperAdminDashboardPage />
+          )}
         </AppShell>
       </BranchContext.Provider>
     </AuthContext.Provider>

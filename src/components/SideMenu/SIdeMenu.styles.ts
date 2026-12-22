@@ -12,7 +12,7 @@ export const useSideMenuStyles = makeStyles({
     flexDirection: "column",
     borderRadius: 10,
     border: "1px solid var(--color-border-subtle)",
-    background: "rgba(255,255,255,0.92)",
+    background: "rgba(255,255,255,0.76)",
     backdropFilter: "blur(12px)",
     color: "var(--color-text)",
     boxShadow: "0 6px 24px rgba(43,22,40,0.10)",
