@@ -56,7 +56,6 @@ const Navbar: React.FC<NavbarProps> = ({ onMenuClick, title, menuOpen }) => {
                 className={classes.menuIconBox}
                 onClick={onMenuClick}
                 aria-label="פתיחת תפריט"
-                aria-haspopup="dialog"
                 aria-controls="app-side-menu"
                 aria-expanded={menuOpen ?? false}
                 size="small"
