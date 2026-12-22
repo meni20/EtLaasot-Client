@@ -1,0 +1,46 @@
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+:{$PORT:80} {
+	root * {$STATIC_ROOT:/app/dist}
+	encode gzip zstd
+
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		X-Content-Type-Options "nosniff"
+		Cross-Origin-Opener-Policy "same-origin-allow-popups"
+		Cross-Origin-Resource-Policy "same-origin"
+		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' {$VITE_SERVER_URL} https://*.supabase.co; frame-src 'self' blob: https://*.supabase.co; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+	}
+
+	route {
+		header Cache-Control "no-cache"
+		# Reject sensitive paths before internal SPA rewrites (including nested dotfiles).
+		@sensitive path_regexp sensitive (?i)(^|/)(\.[^/]*|package(-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|Dockerfile|Caddyfile|tsconfig[^/]*\.json|vite\.config[^/]*|[^/]+\.(sql|bak|pem|key|log|map))(/|$)
+		respond @sensitive "Not found" 404
+		respond /health 200
+
+		@hashed {
+			path_regexp hashed ^/assets/[^/]+-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9]+$
+			file
+		}
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+
+		# Missing static files must not be returned as HTML.
+		@static path /assets/* /branding/* /sw.js /workbox-*.js /push-notifications-sw.js /manifest.json /manifest.webmanifest
+		handle @static {
+			file_server
+		}
+		handle {
+			try_files {path} {path}.html {path}/index.html /index.html
+			file_server
+		}
+	}
+}
