@@ -678,7 +678,7 @@ const ProfileEditDialog: React.FC<{
             minRows={2}
             label="אלרגיות"
             value={form.allergies}
-            inputProps={{ maxLength: 1000 }}
+            inputProps={{ maxLength: 2000 }}
             onChange={onChange("allergies")}
           />
         </Box>

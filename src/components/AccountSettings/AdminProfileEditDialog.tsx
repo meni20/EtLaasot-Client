@@ -160,7 +160,7 @@ export function AdminProfileEditDialog({
               multiline
               minRows={2}
               value={form.allergies}
-              inputProps={{ maxLength: 1000 }}
+              inputProps={{ maxLength: 2000 }}
               onChange={(e) => change("allergies", e.target.value)}
             />
           </Stack>

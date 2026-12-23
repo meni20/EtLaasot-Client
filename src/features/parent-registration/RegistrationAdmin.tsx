@@ -1,4 +1,4 @@
-import { useMediaQuery } from "@mui/material";
+import { MedicalSyncReview, type MedicalDecision } from "../../components/VolunteerDetails/MedicalSyncReview";
 import { VolunteerApplicationDetails } from "../parent-admission/VolunteerApplicationDetails";
 import type { VolunteerData } from "../volunteer-registration/contracts";
 import { useReloadGuard } from "../../hooks/useReloadGuard";
@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   Alert,
+  useMediaQuery,
   Box,
   Button,
   Checkbox,
@@ -113,6 +114,7 @@ export function RegistrationAdmin({
   const [blocking, setBlocking] = useState(false);
   const [validation, setValidation] = useState("");
   const [success, setSuccess] = useState("");
+  const [medicalDecision,setMedicalDecision]=useState<MedicalDecision>();
   const action = useRegistrationAction(async (_: void) => {
     if (!branches.some((b) => b.id === branch) || !year)
       throw new Error("יש לבחור סניף ושנת פעילות מורשים");
@@ -132,12 +134,13 @@ export function RegistrationAdmin({
       const latest = [...detail.data.versions].sort(
         (a, b) => b.versionNumber - a.versionNumber,
       )[0];
-      return api.approve(selected, latest.id);
+      return api.approve(selected, latest.id, medicalDecision);
     }
     throw new Error("הפעולה אינה זמינה במצב הטופס הנוכחי");
   });
   const open = (value: typeof dialog) => {
     action.reset();
+    setMedicalDecision(undefined);
     setReason("");
     setValidation("");
     setSuccess("");
@@ -627,10 +630,7 @@ export function RegistrationAdmin({
               />
             )}
             {dialog === "approve" && (
-              <Typography>
-                האישור יחול על גרסת ההגשה שנבדקה בלבד. נתוני רפואה דורשים התאמה
-                ידנית.
-              </Typography>
+              detail.data?.medicalSyncPlan ? <MedicalSyncReview plan={detail.data.medicalSyncPlan} onChange={setMedicalDecision}/> : <Typography>האישור יחול על גרסת ההגשה שנבדקה בלבד.</Typography>
             )}
             {validation && <Alert severity="error">{validation}</Alert>}
             {action.error && (
@@ -644,7 +644,7 @@ export function RegistrationAdmin({
           </Button>
           <Button
             variant="contained"
-            disabled={action.isPending}
+            disabled={action.isPending || (dialog==="approve" && !!detail.data?.medicalSyncPlan && !detail.data.medicalSyncPlan.alreadyApplied && !medicalDecision?.confirmed)}
             onClick={() => void confirm()}
           >
             {action.isPending
@@ -777,8 +777,7 @@ function DetailView({
       )}
       {detail.form.registrationType !== "VOLUNTEER" && <>
       <Alert severity="warning">
-        נתוני רפואה דורשים התאמה ידנית. אישור הטופס אינו מחליף את רשימת התרופות
-        או האלרגיות המאושרת.
+        עדכון המידע הרפואי נבדק בחלון האישור. המידע הקיים נשמר אלא אם נבחרו עדכונים מפורשים.
       </Alert>
       <Typography>
         אלרגיות בפרופיל הקיים: {detail.existingAllergies || "לא צוינו"}

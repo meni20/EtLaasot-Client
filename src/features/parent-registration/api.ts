@@ -1,4 +1,5 @@
 import type { AxiosInstance } from "axios";
+import type { MedicalDecision, MedicalPlan } from "../../components/VolunteerDetails/MedicalSyncReview";
 import type { RegistrationData } from "./contracts";
 
 export type FormStatus =
@@ -102,6 +103,7 @@ export interface FormDetail {
     proposedValue: unknown;
   }[];
   medicalSynchronization: "MANUAL_RECONCILIATION_REQUIRED";
+  medicalSyncPlan?: MedicalPlan | null;
   existingAllergies: string | null;
   existingMedications: {
     id: string;
@@ -158,7 +160,7 @@ export interface RegistrationApi {
     activityYearId: string,
   ): Promise<{ status: "OPEN" | "CLOSED" }>;
   requestChanges(id: string, reason: string): Promise<FormSummary>;
-  approve(id: string, expectedVersionId: string): Promise<FormSummary>;
+  approve(id: string, expectedVersionId: string, medicalDecision?: MedicalDecision): Promise<FormSummary>;
   renew(
     traineeId: string,
     body: {
@@ -284,9 +286,10 @@ export function createRegistrationApi(http: AxiosInstance): RegistrationApi {
       call("post", `${base}/admin/forms/${encodeURIComponent(id)}/reject`, {
         reason,
       }),
-    approve: (id, expectedVersionId) =>
+    approve: (id, expectedVersionId, medicalDecision) =>
       call("post", `${base}/admin/forms/${encodeURIComponent(id)}/approve`, {
         expectedVersionId,
+        ...(medicalDecision ? { medicalDecision } : {}),
       }),
     renew: (id, body) =>
       call(

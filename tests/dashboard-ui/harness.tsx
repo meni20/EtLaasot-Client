@@ -16,9 +16,11 @@ import { SuperAdminDashboardPage } from "../../src/pages/DesktopPages/SuperAdmin
 import "../../src/index.css";
 import { AdministrativeDocuments } from "../../src/components/DocumentManager/AdministrativeDocuments";
 import { ManagersPage } from "../../src/pages/DesktopPages/ManagersPage/ManagersPage";
+import { ApprovedMedicalSync } from "../../src/components/VolunteerDetails/ApprovedMedicalSync";
 
 export function Harness() {
   const view = new URLSearchParams(window.location.search).get("view");
+  const [medicalUpdates, setMedicalUpdates] = useState(0);
   const [branch, setBranch] = useState("branch-a");
   const location = useLocation();
   const roleId = new URLSearchParams(window.location.search).has("branchAdmin")
@@ -69,6 +71,16 @@ export function Harness() {
           {view === "documents" ? (
             <Box sx={{ pt: 12, px: 3 }}>
               <AdministrativeDocuments category="forms-and-procedures" />
+            </Box>
+          ) : view === "medical-sync" ? (
+            <Box sx={{ pt: 12, px: 3 }}>
+              <ApprovedMedicalSync
+                traineeId="11111111-1111-4111-8111-111111111111"
+                onUpdated={async () => {
+                  setMedicalUpdates((n) => n + 1);
+                }}
+              />
+              <output aria-label="medical updates">{medicalUpdates}</output>
             </Box>
           ) : view === "managers" ? (
             <ManagersPage />
