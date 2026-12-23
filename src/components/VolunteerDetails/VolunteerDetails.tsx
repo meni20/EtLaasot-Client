@@ -69,6 +69,7 @@ import {
   SHIRT_SIZE_OPTIONS,
 } from "../../constants/user.constants";
 import { TraineeMedicationsSection } from "./TraineeMedicationsSection";
+import { ApprovedMedicalSync } from "./ApprovedMedicalSync";
 import { TraineeDocumentsSection } from "../TraineeDocuments/TraineeDocumentsSection";
 import { AdminDiscountRequest } from "../../features/discount-request/AdminDiscountRequest";
 
@@ -1011,6 +1012,12 @@ export const VolunteerDetails: React.FC<IVolunteerDetailsProps> = ({
           )}
 
           {canManageTraineeMedications && (
+            <ApprovedMedicalSync key={selectedUser.id} traineeId={selectedUser.id} onUpdated={async()=>{
+              const updated=await userService.getUserById(selectedUser.id);
+              setSelectedUser(updated);onUserUpdated?.(updated);
+            }} />
+          )}
+          {canManageTraineeMedications && (
             <TraineeMedicationsSection
               mode="admin"
               traineeUuid={selectedUser.id}
@@ -1605,8 +1612,8 @@ export const VolunteerDetails: React.FC<IVolunteerDetailsProps> = ({
               onChange={handleFormChange("allergies")}
               multiline
               minRows={2}
-              inputProps={{ maxLength: 1000 }}
-              helperText="מידע רפואי חשוב, עד 1000 תווים"
+              inputProps={{ maxLength: 2000 }}
+              helperText="מידע רפואי חשוב, עד 2000 תווים"
             />
             <TextField
               fullWidth

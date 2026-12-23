@@ -521,7 +521,7 @@ export const TraineeMedicationsSection: React.FC<
                 label="שם התרופה"
                 value={form.medicationName}
                 onChange={handleFieldChange("medicationName")}
-                inputProps={{ maxLength: 200 }}
+                inputProps={{ maxLength: 300 }}
                 helperText="שדה חובה"
                 sx={{ ...medicationFieldSx, flex: "2 1 220px", minWidth: 0 }}
               />
@@ -530,7 +530,7 @@ export const TraineeMedicationsSection: React.FC<
                 label="מינון"
                 value={form.dosage}
                 onChange={handleFieldChange("dosage")}
-                inputProps={{ maxLength: 100, inputMode: "decimal" }}
+                inputProps={{ maxLength: 300, inputMode: "decimal" }}
                 helperText="לדוגמה: 5 מ״ג"
                 sx={{ ...medicationFieldSx, flex: "1 1 120px", minWidth: 0 }}
               />
