@@ -62,7 +62,7 @@ export const ManagersPage: React.FC = () => {
     >
       <Box sx={{ width: "min(100%, 960px)", mx: "auto" }}>
         <Typography component="h1" variant="h4" fontWeight={700} mb={3}>
-          מנהלי סניפים
+          מנהלים
         </Typography>
         {managers.isPending ? (
           <Stack alignItems="center" py={8}>
@@ -80,7 +80,7 @@ export const ManagersPage: React.FC = () => {
             לא ניתן לטעון את רשימת המנהלים.
           </Alert>
         ) : managers.data.length === 0 ? (
-          <Alert severity="info">לא נמצאו מנהלי סניפים פעילים.</Alert>
+          <Alert severity="info">לא נמצאו מנהלים פעילים.</Alert>
         ) : (
           <Box
             sx={{
@@ -165,19 +165,26 @@ export const ManagersPage: React.FC = () => {
                     }}
                   >
                     <Typography fontWeight={700}>{manager.name}</Typography>
+                    {manager.isSuperAdmin && (
+                      <Typography variant="caption" color="primary">
+                        מנהל על
+                      </Typography>
+                    )}
                     <Typography color="text.secondary">
                       {manager.branchName}
                     </Typography>
                   </ButtonBase>
-                  <Button
-                    color="error"
-                    variant="outlined"
-                    startIcon={<PersonRemoveOutlinedIcon />}
-                    onClick={() => setSelected(manager)}
-                    sx={{ minHeight: 44 }}
-                  >
-                    הסרת הרשאת מנהל
-                  </Button>
+                  {!manager.isSuperAdmin && (
+                    <Button
+                      color="error"
+                      variant="outlined"
+                      startIcon={<PersonRemoveOutlinedIcon />}
+                      onClick={() => setSelected(manager)}
+                      sx={{ minHeight: 44 }}
+                    >
+                      הסרת הרשאת מנהל
+                    </Button>
+                  )}
                 </Paper>
               ))}
             </Stack>

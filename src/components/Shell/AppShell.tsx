@@ -21,40 +21,50 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           "linear-gradient(180deg, rgba(251, 248, 251, 0.92) 0%, #f7f7f8 100%)",
       }}
     >
-      <GlobalStyles styles={{
-        "@media (max-width: 767px)": {
-          ".MuiDialog-paper:not(.MuiDialog-paperFullScreen)": {
-            margin: 12,
-            width: "calc(100% - 24px)",
-            maxHeight: "calc(100dvh - 24px)",
+      <GlobalStyles
+        styles={{
+          "@media (max-width: 767px)": {
+            ".MuiDialog-paper:not(.MuiDialog-paperFullScreen)": {
+              margin: 12,
+              width: "calc(100% - 24px)",
+              maxHeight: "calc(100dvh - 24px)",
+            },
+            ".MuiDialogTitle-root, .MuiDialogContent-root, .MuiDialogActions-root":
+              {
+                paddingInline: 16,
+                overflowWrap: "anywhere",
+              },
+            ".MuiDialogActions-root": { flexWrap: "wrap" },
+            ".MuiDialogActions-root .MuiButton-root": { minHeight: 44 },
           },
-          ".MuiDialogTitle-root, .MuiDialogContent-root, .MuiDialogActions-root": {
-            paddingInline: 16,
-            overflowWrap: "anywhere",
-          },
-          ".MuiDialogActions-root": { flexWrap: "wrap" },
-          ".MuiDialogActions-root .MuiButton-root": { minHeight: 44 },
-        },
-      }} />
+        }}
+      />
       <Navbar
         title="עת לעשות"
         menuOpen={menuOpen}
-        onMenuClick={() => setMenuOpen(true)}
+        onMenuClick={() => setMenuOpen((value) => !value)}
       />
       <SideMenu
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
+        onExpand={() => setMenuOpen(true)}
       />
       <Box
         component="main"
         sx={{
           minWidth: 0,
           width: "100%",
+          boxSizing: "border-box",
+          paddingInlineStart: { xs: "76px", md: menuOpen ? "296px" : "84px" },
           overflowX: "clip",
           "@media (max-width: 767px)": {
             width: "100%",
             marginInlineStart: 0,
-            "& .MuiTableContainer-root": { maxWidth: "100%", overflowX: "auto", overscrollBehaviorInline: "contain" },
+            "& .MuiTableContainer-root": {
+              maxWidth: "100%",
+              overflowX: "auto",
+              overscrollBehaviorInline: "contain",
+            },
             "& .MuiButton-root": { minHeight: 44 },
             "& .MuiTypography-h3, & .MuiTypography-h4": {
               fontSize: "clamp(1.45rem, 6vw, 2rem)",

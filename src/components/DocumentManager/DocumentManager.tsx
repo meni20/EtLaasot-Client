@@ -3,6 +3,7 @@ import {
   Alert,
   Box,
   Button,
+  ButtonBase,
   CircularProgress,
   Dialog,
   DialogActions,
@@ -15,6 +16,7 @@ import {
 } from "@mui/material";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import { createServerAxiosInstance } from "../../config/axiosInstance";
+import { DocumentThumbnail } from "./DocumentThumbnail";
 
 type DocumentRecord = {
   id: string;
@@ -60,6 +62,7 @@ export function DocumentManager({
   const uploadInput = useRef<HTMLInputElement>(null);
   const replaceInput = useRef<HTMLInputElement>(null);
   const replaceTarget = useRef<DocumentRecord | null>(null);
+  const showThumbnails = category === "forms-and-procedures";
   const refresh = useCallback(async () => {
     try {
       setDocuments((await api.get<DocumentRecord[]>("")).data);
@@ -230,14 +233,50 @@ export function DocumentManager({
       ) : !documents.length ? (
         <Paper sx={{ p: 4, textAlign: "center" }}>אין מסמכים להצגה</Paper>
       ) : (
-        <Stack gap={1}>
+        <Box
+          sx={
+            showThumbnails
+              ? {
+                  display: "grid",
+                  gridTemplateColumns:
+                    "repeat(auto-fill, minmax(min(100%, 300px), 1fr))",
+                  gap: 2,
+                }
+              : { display: "grid", gap: 1 }
+          }
+        >
           {documents.map((document) => (
-            <Paper key={document.id} sx={{ p: 2, borderRadius: "4px" }}>
+            <Paper
+              key={document.id}
+              sx={{
+                p: showThumbnails ? 0 : 2,
+                borderRadius: "4px",
+                overflow: "hidden",
+                minWidth: 0,
+              }}
+            >
+              {showThumbnails && (
+                <ButtonBase
+                  disabled={busy}
+                  onClick={() => void view(document)}
+                  aria-label={`תצוגה מקדימה של ${document.name}`}
+                  sx={{ width: "100%", display: "block" }}
+                >
+                  <DocumentThumbnail
+                    key={`${document.id}/${document.updatedAt}`}
+                    api={api}
+                    document={document}
+                  />
+                </ButtonBase>
+              )}
               <Stack
-                direction={{ xs: "column", md: "row" }}
-                alignItems={{ md: "center" }}
+                direction={
+                  showThumbnails ? "column" : { xs: "column", md: "row" }
+                }
+                alignItems={showThumbnails ? "stretch" : { md: "center" }}
                 justifyContent="space-between"
                 gap={1}
+                sx={showThumbnails ? { p: 2 } : undefined}
               >
                 <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
                   <Typography fontWeight={700}>
@@ -291,7 +330,7 @@ export function DocumentManager({
               </Stack>
             </Paper>
           ))}
-        </Stack>
+        </Box>
       )}
       <Dialog
         PaperProps={{
