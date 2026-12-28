@@ -23,6 +23,9 @@ export default defineConfig({
   ],
   optimizeDeps: { entries: ["phase4-demo.html"] },
   define: {
+    "import.meta.env.VITE_APPLICANT_ADMIN_RESET_ENABLED": JSON.stringify(process.env.DRAFT_ACTIONS_UI === "true" ? "true" : "false"),
+    "import.meta.env.VITE_APPLICANT_PASSWORD_AUTH_ENABLED": JSON.stringify(process.env.DRAFT_ACTIONS_UI === "true" ? "true" : "false"),
+    "import.meta.env.VITE_PARENT_REGISTRATION_ENVIRONMENT": JSON.stringify("dev"),
     __ETLAASOT_BRANDING__: JSON.stringify(qaBranding),
     "import.meta.env.VITE_VOLUNTEER_REGISTRATION_ENABLED": JSON.stringify(
       process.env.PHASE1_UI_VOLUNTEER_PREPARATION === "true" ? "true" : "false",

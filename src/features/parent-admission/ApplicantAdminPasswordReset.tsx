@@ -46,7 +46,7 @@ export function ApplicantAdminPasswordReset({
   };
   return (
     <>
-      <Button variant="outlined" onClick={() => setOpen(true)}>
+      <Button size="small" variant="outlined" onClick={() => setOpen(true)}>
         איפוס סיסמה לטיוטת הרשמה
       </Button>
       <Dialog open={open} onClose={close} dir="rtl" fullWidth>

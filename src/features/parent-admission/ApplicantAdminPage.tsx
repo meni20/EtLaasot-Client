@@ -1,5 +1,5 @@
 import { RecoveryAuthorization } from "./RecoveryAuthorization";
-import { ApplicantAdminPasswordReset } from './ApplicantAdminPasswordReset';
+import { ApplicantAdminPasswordReset } from "./ApplicantAdminPasswordReset";
 import { useReloadGuard } from "../../hooks/useReloadGuard";
 import { useEffect, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -65,6 +65,7 @@ function ApplicantAdminWorkspace() {
       (r) => r.roleId === 10001 || (r.roleId === 10000 && r.branchId === b.id),
     ),
   );
+  const allBranches = user?.roles.some((r) => r.roleId === 10001);
   const [api] = useState(createApplicationAdminApi),
     [branch, setBranch] = useState(branches[0]?.id ?? "");
   const [page, setPage] = useState(1),
@@ -150,7 +151,7 @@ function ApplicantAdminWorkspace() {
     queryFn: () => api.list(branch, page, type, status, search),
     refetchInterval: (query) =>
       query.state.data?.rows.some((row) => row.deletionPending) ? 5000 : false,
-    enabled: !!branch,
+    enabled: !!branch || !!allBranches,
     retry: false,
     gcTime: 0,
   });
@@ -159,15 +160,25 @@ function ApplicantAdminWorkspace() {
       queryKey: ["applications", "count", sessionId, branch, type, key, search],
       queryFn: () => api.list(branch, 1, type, key, search),
       select: (data: { count: number }) => data.count,
-      enabled: !!branch,
+      enabled: !!branch || !!allBranches,
       retry: false,
       gcTime: 0,
     })),
   });
+  const branchless =
+    allBranches &&
+    !branch &&
+    list.data?.rows.find(
+      (row) =>
+        row.id === selected &&
+        !row.branchId &&
+        row.status === "DRAFT" &&
+        !row.deletionPending,
+    );
   const detail = useQuery({
     queryKey: ["applications", "detail", sessionId, branch, selected],
     queryFn: () => api.detail(selected),
-    enabled: !!selected,
+    enabled: !!selected && !branchless,
     retry: false,
     gcTime: 0,
     refetchInterval: (query) =>
@@ -242,66 +253,68 @@ function ApplicantAdminWorkspace() {
         ? welcomeResult.value
         : undefined;
   return (
-    <Box dir="rtl" sx={{ p: { xs: 2, sm: 5 }, minWidth: 0, overflowWrap: { xs: "anywhere", sm: "normal" } }}>
-      <Stack gap={3}>
+    <Box
+      dir="rtl"
+      sx={{
+        p: { xs: 2, sm: 5 },
+        minWidth: 0,
+        overflowWrap: { xs: "anywhere", sm: "normal" },
+      }}
+    >
+      <Stack gap={2}>
         <Typography component="h1" variant="h5" color="primary">
           בקשות הרשמה
         </Typography>
-        <RecoveryAuthorization />
-        <ApplicantAdminPasswordReset />
+
         {approvalConfirmation && (
           <Alert severity="success" onClose={() => setApprovalConfirmation("")}>
             {approvalConfirmation}
           </Alert>
         )}
-        {welcome && (
-          <Alert severity={welcome.status === "FAILED" ? "warning" : "info"}>
-            החשבון אושר. {welcomeLabel(welcome, existingPassword)}{" "}
-            {welcome.recipient && `(${welcome.recipient})`}
-            {welcome.retryable && (
-              <Button
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    const value = await api.retryWelcomeEmail(selected);
-                    setWelcomeResult({ id: selected, value });
-                  })
-                }
-              >
-                ניסיון שליחה נוסף
-              </Button>
-            )}
-          </Alert>
-        )}
-        <TextField
-          select
-          label="סניף"
-          value={branch}
-          disabled={busy}
-          onChange={(e) => {
-            setBranch(e.target.value);
-            setSelected("");
-            setReason("");
-            setVerified(false);
-            setPassword("");
-            setPage(1);
-            setShowPassword(false);
-            setConfirmation(null);
-            setRecovery(null);
+        <Box
+          sx={{
+            display: "grid",
+            gap: 1.5,
+            gridTemplateColumns: {
+              xs: "minmax(0,1fr)",
+              sm: "repeat(2,minmax(0,1fr))",
+              lg: "repeat(4,minmax(0,1fr))",
+            },
+            "& .MuiTextField-root": { minWidth: 0 },
           }}
         >
-          {branches.map((b) => (
-            <MenuItem key={b.id} value={b.id}>
-              {b.name}
-            </MenuItem>
-          ))}
-        </TextField>
-        <Stack direction="row" gap={2} flexWrap="wrap">
+          <TextField
+            size="small"
+            select
+            label="סניף"
+            value={branch}
+            disabled={busy}
+            onChange={(e) => {
+              setBranch(e.target.value);
+              setSelected("");
+              setReason("");
+              setVerified(false);
+              setPassword("");
+              setPage(1);
+              setShowPassword(false);
+              setConfirmation(null);
+              setRecovery(null);
+            }}
+          >
+            {allBranches && (
+              <MenuItem value="">כל הסניפים (כולל טיוטות ללא סניף)</MenuItem>
+            )}
+            {branches.map((b) => (
+              <MenuItem key={b.id} value={b.id}>
+                {b.name}
+              </MenuItem>
+            ))}
+          </TextField>
           {volunteerEnabled && (
             <TextField
               select
               label="סוג הרשמה"
-              sx={{ minWidth: 180 }}
+              size="small"
               value={type}
               disabled={busy}
               onChange={(e) => {
@@ -318,7 +331,7 @@ function ApplicantAdminWorkspace() {
           <TextField
             select
             label="מצב בקשה"
-            sx={{ minWidth: 180 }}
+            size="small"
             value={status}
             disabled={busy}
             onChange={(e) => {
@@ -330,13 +343,16 @@ function ApplicantAdminWorkspace() {
             <MenuItem value="">כל המצבים</MenuItem>
             {Object.entries(labels).map(([key, label], index) => (
               <MenuItem key={key} value={key}>
-                {label}{statusCounts[index].data === undefined ? "" : ` (${statusCounts[index].data})`}
+                {label}
+                {statusCounts[index].data === undefined
+                  ? ""
+                  : ` (${statusCounts[index].data})`}
               </MenuItem>
             ))}
           </TextField>
           <TextField
             label="חיפוש לפי שם"
-            sx={{ minWidth: 240 }}
+            size="small"
             value={search}
             disabled={busy}
             onChange={(e) => {
@@ -345,309 +361,414 @@ function ApplicantAdminWorkspace() {
               reset();
             }}
           />
-        </Stack>
+        </Box>
         {(error || list.isError || detail.isError) && (
           <Alert severity="error">
             {error || "לא ניתן לטעון בקשות מורשות"}
           </Alert>
         )}
-        {list.data?.rows.map((app) => (
-          <Stack key={app.id} direction="row" gap={1} alignItems="center">
-            <Button
-              fullWidth
-              disabled={busy}
-              variant={selected === app.id ? "contained" : "outlined"}
-              onClick={() => {
-                if (app.deletionPending) {
-                  setDeletion({
-                    id: app.id,
-                    revision: app.revision,
-                    confirmed: true,
-                    status: "PENDING",
-                  });
-                  return;
-                }
-                setSelected(app.id);
-                setReason("");
-                setVerified(false);
-                setPassword("");
-                setShowPassword(false);
-                setConfirmation(null);
-                setError("");
-              }}
-            >
-              {app.applicantName || "ללא שם"} ·{" "}
-              {app.deletionPending ? "מחיקה בטיפול" : labels[app.status]}
-            </Button>
-            {volunteerEnabled && (
-              <Chip
-                label={
-                  normalizeRegistrationType(app.registrationType) ===
-                  "VOLUNTEER"
-                    ? "מתנדב"
-                    : "חניך"
-                }
-              />
-            )}
-            {app.pdfDocumentId && (
-              <IconButton
+        <Box
+          sx={{
+            display: "grid",
+            gap: 1,
+            gridTemplateColumns: {
+              xs: "minmax(0,1fr)",
+              md: "repeat(2,minmax(0,1fr))",
+              xl: "repeat(3,minmax(0,1fr))",
+            },
+          }}
+        >
+          {list.data?.rows.map((app) => (
+            <Stack key={app.id} direction="row" gap={1} alignItems="center">
+              <Button
                 size="small"
-                color="primary"
-                aria-label={`פתיחת PDF הרישום של ${app.applicantName || "החניך"}`}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  const url = new URL(
-                    "/registration-pdf",
-                    window.location.origin,
-                  );
-                  url.searchParams.set("source", "APPLICATION");
-                  url.searchParams.set("formId", app.id);
-                  url.searchParams.set("documentId", app.pdfDocumentId!);
-                  const pdfTab = window.open(url.toString(), "_blank");
-                  if (!pdfTab) {
-                    window.alert(
-                      "הדפדפן חסם את פתיחת ה-PDF. יש לאפשר חלונות קופצים ולנסות שוב.",
-                    );
+                aria-pressed={selected === app.id}
+                sx={{
+                  minWidth: 0,
+                  minHeight: 40,
+                  textAlign: "right",
+                  overflowWrap: "anywhere",
+                }}
+                disabled={busy}
+                variant={selected === app.id ? "contained" : "outlined"}
+                onClick={() => {
+                  if (app.deletionPending) {
+                    setDeletion({
+                      id: app.id,
+                      revision: app.revision,
+                      confirmed: true,
+                      status: "PENDING",
+                    });
                     return;
                   }
-                  pdfTab.opener = null;
+                  reset();
+                  setSelected(app.id);
+                  setReason("");
+                  setVerified(false);
+                  setPassword("");
+                  setShowPassword(false);
+                  setConfirmation(null);
+                  setError("");
                 }}
-                sx={{ width: 40, height: 40, flex: "0 0 auto" }}
               >
-                <PictureAsPdfOutlined fontSize="small" />
-              </IconButton>
+                {app.applicantName || "ללא שם"} ·{" "}
+                {app.deletionPending ? "מחיקה בטיפול" : labels[app.status]}
+              </Button>
+              {volunteerEnabled && (
+                <Chip
+                  size="small"
+                  label={
+                    normalizeRegistrationType(app.registrationType) ===
+                    "VOLUNTEER"
+                      ? "מתנדב"
+                      : "חניך"
+                  }
+                />
+              )}
+              {app.pdfDocumentId && (
+                <IconButton
+                  size="small"
+                  color="primary"
+                  aria-label={`פתיחת PDF הרישום של ${app.applicantName || "החניך"}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    const url = new URL(
+                      "/registration-pdf",
+                      window.location.origin,
+                    );
+                    url.searchParams.set("source", "APPLICATION");
+                    url.searchParams.set("formId", app.id);
+                    url.searchParams.set("documentId", app.pdfDocumentId!);
+                    const pdfTab = window.open(url.toString(), "_blank");
+                    if (!pdfTab) {
+                      window.alert(
+                        "הדפדפן חסם את פתיחת ה-PDF. יש לאפשר חלונות קופצים ולנסות שוב.",
+                      );
+                      return;
+                    }
+                    pdfTab.opener = null;
+                  }}
+                  sx={{ width: 40, height: 40, flex: "0 0 auto" }}
+                >
+                  <PictureAsPdfOutlined fontSize="small" />
+                </IconButton>
+              )}
+            </Stack>
+          ))}
+        </Box>
+        {list.data && (page > 1 || list.data.count > 25) && (
+          <Stack direction="row" gap={1} alignItems="center">
+            {page > 1 && (
+              <Button
+                size="small"
+                disabled={busy}
+                onClick={() => {
+                  setPage((p) => p - 1);
+                  setSelected("");
+                  setPassword("");
+                  setShowPassword(false);
+                  setConfirmation(null);
+                }}
+              >
+                הקודם
+              </Button>
+            )}
+            <Typography>עמוד {page}</Typography>
+            {page * 25 < list.data.count && (
+              <Button
+                size="small"
+                disabled={busy}
+                onClick={() => {
+                  setPage((p) => p + 1);
+                  setSelected("");
+                  setPassword("");
+                  setShowPassword(false);
+                  setConfirmation(null);
+                }}
+              >
+                הבא
+              </Button>
             )}
           </Stack>
-        ))}
-        <Stack direction="row" gap={2}>
-          <Button
-            disabled={busy || page <= 1}
-            onClick={() => {
-              setPage((p) => p - 1);
-              setSelected("");
-              setPassword("");
-              setShowPassword(false);
-              setConfirmation(null);
-            }}
+        )}
+        {branchless && (
+          <Stack
+            gap={1}
+            alignItems="flex-start"
+            sx={{ borderTop: 1, borderColor: "divider", pt: 2 }}
           >
-            הקודם
-          </Button>
-          <Typography>עמוד {page}</Typography>
-          <Button
-            disabled={busy || !list.data || page * 25 >= list.data.count}
-            onClick={() => {
-              setPage((p) => p + 1);
-              setSelected("");
-              setPassword("");
-              setShowPassword(false);
-              setConfirmation(null);
-            }}
-          >
-            הבא
-          </Button>
-        </Stack>
-        {doc && (
-          <>
             <Typography variant="h6">
-              {labels[doc.application.status]} · סניף{" "}
-              {branches.find((b) => b.id === doc.application.branchId)?.name}
+              {branchless.applicantName || "ללא שם"} · טיוטה ללא סניף
+            </Typography>
+            <ApplicantAdminPasswordReset
+              key={branchless.id}
+              applicationId={branchless.id}
+            />
+          </Stack>
+        )}
+        {doc && (
+          <Stack
+            gap={2}
+            sx={{
+              borderTop: 1,
+              borderColor: "divider",
+              pt: 2,
+              "& .MuiButton-root": {
+                alignSelf: "flex-start",
+                maxWidth: "100%",
+              },
+            }}
+          >
+            <Typography variant="h6">
+              {list.data?.rows.find((row) => row.id === selected)
+                ?.applicantName || "ללא שם"}{" "}
+              · {labels[doc.application.status]}
+              {doc.branch?.name && ` · ${doc.branch.name}`}
             </Typography>
             {doc.application.feedbackReason && (
               <Alert severity="info">{doc.application.feedbackReason}</Alert>
             )}
-            {doc.application.status==='DRAFT'&&!doc.application.deletionPending&&<ApplicantAdminPasswordReset key={doc.application.id} applicationId={doc.application.id}/>}
-            {doc.recoveryEligible === true && (
-              <Button
-                variant="outlined"
-                disabled={busy}
-                onClick={() =>
-                  setRecovery({ id: doc.application.id, verified: false })
-                }
+            {welcome && welcome.status !== "DISABLED" && (
+              <Alert
+                severity={welcome.status === "FAILED" ? "warning" : "info"}
               >
-                הנפקת קוד שחזור חדש
-              </Button>
-            )}
-            {doc.canDeleteDraft === true && (
-              <Button
-                color="error"
-                variant="outlined"
-                disabled={busy || !!deletion}
-                onClick={() =>
-                  setDeletion({
-                    id: doc.application.id,
-                    revision: doc.application.revision,
-                    confirmed: false,
-                  })
-                }
-              >
-                מחיקת טיוטה
-              </Button>
-            )}
-            {isVolunteer ? (
-              <VolunteerApplicationDetails
-                detail={doc as ApplicationDetail<"VOLUNTEER">}
-              />
-            ) : (
-              <SignedApplication detail={doc as ApplicationDetail<"TRAINEE">} />
-            )}
-            {doc.documents
-              .filter((d) => {
-                if (!isVolunteer)
-                  return !d.versionId || d.versionId === latest?.id;
-                const data = (doc as ApplicationDetail<"VOLUNTEER">).versions[0]
-                  ?.data;
-                return (
-                  d.versionId === latest?.id ||
-                  [
-                    data?.policeClearanceDocumentId,
-                    ...Object.values(data?.signatures ?? {}).map(
-                      (s) => s.documentId,
-                    ),
-                  ].includes(d.id)
-                );
-              })
-              .map((d) => (
-                <Button
-                  key={d.id}
-                  onClick={() =>
-                    void run(async () => {
-                      const blob = await api.document(selected, d.id);
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement("a");
-                      a.href = url;
-                      a.download =
-                        d.kind === "REGISTRATION_PDF"
-                          ? "registration.pdf"
-                          : `evidence.${d.mimeType === "application/pdf" ? "pdf" : d.mimeType === "image/png" ? "png" : "jpg"}`;
-                      a.click();
-                      setTimeout(() => URL.revokeObjectURL(url), 60000);
-                    })
-                  }
-                >
-                  הורדת{" "}
-                  {d.kind === "REGISTRATION_PDF"
-                    ? "PDF הרישום"
-                    : d.kind === "PHYSICIAN_SUMMARY"
-                      ? "סיכום רפואי"
-                      : d.kind === "POLICE_CLEARANCE"
-                        ? "אישור משטרה"
-                        : isVolunteer
-                          ? ({
-                              VOLUNTEER_AGREEMENT: "חתימת הסכם ההתנדבות",
-                              PARENTAL_CONSENT: "חתימת הורה",
-                              CONFIDENTIALITY: "חתימת סודיות",
-                            }[
-                              d.signaturePurpose as
-                                | "VOLUNTEER_AGREEMENT"
-                                | "PARENTAL_CONSENT"
-                                | "CONFIDENTIALITY"
-                            ] ?? "חתימה")
-                          : "חתימה"}
-                </Button>
-              ))}
-            {doc.application.status === "PENDING_REVIEW" &&
-              doc.application.documentStatus !== "READY" && (
-                <Button
-                  disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      await api.retryPdf(selected);
-                    })
-                  }
-                >
-                  ניסיון נוסף להפקת PDF
-                </Button>
-              )}
-            <TextField
-              label="סיבת החזרה לתיקון או דחייה"
-              multiline
-              disabled={busy}
-              value={reason}
-              onChange={(e) => setReason(e.target.value.slice(0, 2000))}
-            />
-            <Stack direction="row" gap={2} flexWrap="wrap">
-              <Button
-                disabled={
-                  busy ||
-                  doc.application.status !== "PENDING_REVIEW" ||
-                  !latest ||
-                  !reason.trim()
-                }
-                onClick={() =>
-                  void run(async () => {
-                    await api.review(
-                      selected,
-                      "request-changes",
-                      reason,
-                      latest!.id,
-                    );
-                    setVerified(false);
-                    setReason("");
-                  })
-                }
-              >
-                החזרה לתיקון
-              </Button>
-              <Button
-                color="error"
-                disabled={
-                  busy ||
-                  doc.application.status !== "PENDING_REVIEW" ||
-                  !latest ||
-                  !reason.trim()
-                }
-                onClick={() =>
-                  setConfirmation({
-                    action: "reject",
-                    id: selected,
-                    versionId: latest!.id,
-                    reason,
-                  })
-                }
-              >
-                דחיית בקשה
-              </Button>
-            </Stack>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={verified}
-                  disabled={busy}
-                  onChange={(_, v) => setVerified(v)}
-                />
-              }
-              label={
-                isVolunteer
-                  ? "אימתתי ידנית את זהות המתנדב, המסמכים ושיוכו לסניף"
-                  : "אימתתי ידנית את זהות החניך וההורה ואת שיוכם לסניף"
-              }
-            />
-            <Button
-              variant="contained"
-              disabled={busy || !verified || !latest || !canApprove}
-              onClick={() =>
-                setConfirmation({
-                  action: "approve",
-                  id: selected,
-                  versionId: latest!.id,
-                  reason: "",
-                })
-              }
-            >
-              {isVolunteer
-                ? "אישור ויצירת חשבון מתנדב"
-                : "אישור ויצירת חשבון חניך"}
-            </Button>
-            {!canApprove && (
-              <Alert severity="info">
-                לא ניתן לאשר לפני שכל המסמכים והראיות של ההגשה העדכנית יהיו
-                מוכנים ומאומתים. לא נוצר חשבון.
-                {blockers.map((b) => (
-                  <Typography key={b}>{b}</Typography>
-                ))}
+                החשבון אושר. {welcomeLabel(welcome, existingPassword)}{" "}
+                {welcome.recipient && `(${welcome.recipient})`}
+                {welcome.retryable && (
+                  <Button
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        const value = await api.retryWelcomeEmail(selected);
+                        setWelcomeResult({ id: selected, value });
+                      })
+                    }
+                  >
+                    ניסיון שליחה נוסף
+                  </Button>
+                )}
               </Alert>
             )}
-            {doc.history && (
+            {!doc.application.deletionPending &&
+              doc.application.status !== "APPROVED" && (
+                <Stack
+                  direction="row"
+                  gap={1}
+                  flexWrap="wrap"
+                  sx={{ "&:empty": { display: "none" } }}
+                >
+                  {doc.application.status === "DRAFT" && (
+                    <ApplicantAdminPasswordReset
+                      key={selected}
+                      applicationId={selected}
+                    />
+                  )}
+                  {existingPassword && doc.approvalNotificationEmail && (
+                    <RecoveryAuthorization
+                      key={`recovery-${selected}`}
+                      subjectType="APPLICATION"
+                      subjectId={selected}
+                    />
+                  )}
+                  {doc.recoveryEligible && !existingPassword && (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      disabled={busy}
+                      onClick={() =>
+                        setRecovery({ id: selected, verified: false })
+                      }
+                    >
+                      הנפקת קוד שחזור חדש
+                    </Button>
+                  )}
+                </Stack>
+              )}
+            {latest &&
+              (isVolunteer ? (
+                <VolunteerApplicationDetails
+                  detail={doc as ApplicationDetail<"VOLUNTEER">}
+                />
+              ) : (
+                <SignedApplication
+                  detail={doc as ApplicationDetail<"TRAINEE">}
+                />
+              ))}
+            <Box
+              sx={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 1,
+                "&:empty": { display: "none" },
+              }}
+            >
+              {doc.documents
+                .filter((d) => {
+                  if (!isVolunteer)
+                    return !d.versionId || d.versionId === latest?.id;
+                  const data = (doc as ApplicationDetail<"VOLUNTEER">)
+                    .versions[0]?.data;
+                  return (
+                    d.versionId === latest?.id ||
+                    [
+                      data?.policeClearanceDocumentId,
+                      ...Object.values(data?.signatures ?? {}).map(
+                        (s) => s.documentId,
+                      ),
+                    ].includes(d.id)
+                  );
+                })
+                .map((d) => (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={busy}
+                    key={d.id}
+                    onClick={() =>
+                      void run(async () => {
+                        const blob = await api.document(selected, d.id);
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download =
+                          d.kind === "REGISTRATION_PDF"
+                            ? "registration.pdf"
+                            : `evidence.${d.mimeType === "application/pdf" ? "pdf" : d.mimeType === "image/png" ? "png" : "jpg"}`;
+                        a.click();
+                        setTimeout(() => URL.revokeObjectURL(url), 60000);
+                      })
+                    }
+                  >
+                    הורדת{" "}
+                    {d.kind === "REGISTRATION_PDF"
+                      ? "PDF הרישום"
+                      : d.kind === "PHYSICIAN_SUMMARY"
+                        ? "סיכום רפואי"
+                        : d.kind === "POLICE_CLEARANCE"
+                          ? "אישור משטרה"
+                          : isVolunteer
+                            ? ({
+                                VOLUNTEER_AGREEMENT: "חתימת הסכם ההתנדבות",
+                                PARENTAL_CONSENT: "חתימת הורה",
+                                CONFIDENTIALITY: "חתימת סודיות",
+                              }[
+                                d.signaturePurpose as
+                                  | "VOLUNTEER_AGREEMENT"
+                                  | "PARENTAL_CONSENT"
+                                  | "CONFIDENTIALITY"
+                              ] ?? "חתימה")
+                            : "חתימה"}
+                  </Button>
+                ))}
+              {doc.application.status === "PENDING_REVIEW" &&
+                doc.application.documentStatus !== "READY" && (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        await api.retryPdf(selected);
+                      })
+                    }
+                  >
+                    ניסיון נוסף להפקת PDF
+                  </Button>
+                )}
+            </Box>
+            {doc.application.status === "PENDING_REVIEW" && latest && (
+              <>
+                <TextField
+                  size="small"
+                  label="סיבת החזרה לתיקון או דחייה"
+                  multiline
+                  disabled={busy}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value.slice(0, 2000))}
+                />
+                <Stack direction="row" gap={1} flexWrap="wrap">
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={busy || !reason.trim()}
+                    onClick={() =>
+                      void run(async () => {
+                        await api.review(
+                          selected,
+                          "request-changes",
+                          reason,
+                          latest!.id,
+                        );
+                        setVerified(false);
+                        setReason("");
+                      })
+                    }
+                  >
+                    החזרה לתיקון
+                  </Button>
+                  <Button
+                    size="small"
+                    color="error"
+                    disabled={busy || !reason.trim()}
+                    onClick={() =>
+                      setConfirmation({
+                        action: "reject",
+                        id: selected,
+                        versionId: latest!.id,
+                        reason,
+                      })
+                    }
+                  >
+                    דחיית בקשה
+                  </Button>
+                </Stack>
+                {canApprove && (
+                  <Stack gap={1}>
+                    <FormControlLabel
+                      control={
+                        <Checkbox
+                          checked={verified}
+                          disabled={busy}
+                          onChange={(_, v) => setVerified(v)}
+                        />
+                      }
+                      label={
+                        isVolunteer
+                          ? "אימתתי ידנית את זהות המתנדב, המסמכים ושיוכו לסניף"
+                          : "אימתתי ידנית את זהות החניך וההורה ואת שיוכם לסניף"
+                      }
+                    />
+                    <Button
+                      size="small"
+                      variant="contained"
+                      disabled={busy || !verified}
+                      onClick={() =>
+                        setConfirmation({
+                          action: "approve",
+                          id: selected,
+                          versionId: latest!.id,
+                          reason: "",
+                        })
+                      }
+                    >
+                      {isVolunteer
+                        ? "אישור ויצירת חשבון מתנדב"
+                        : "אישור ויצירת חשבון חניך"}
+                    </Button>
+                  </Stack>
+                )}
+                {!canApprove && (
+                  <Alert severity="info">
+                    לא ניתן לאשר לפני שכל המסמכים והראיות של ההגשה העדכנית יהיו
+                    מוכנים ומאומתים. לא נוצר חשבון.
+                    {blockers.map((b) => (
+                      <Typography key={b}>{b}</Typography>
+                    ))}
+                  </Alert>
+                )}
+              </>
+            )}
+            {!!doc.history?.length && (
               <Stack gap={1}>
                 <Typography variant="h6">היסטוריית הבקשה</Typography>
                 {doc.history.map((h) => (
@@ -659,11 +780,14 @@ function ApplicantAdminWorkspace() {
                         SUBMITTED: "הוגשה גרסה",
                         PDF_GENERATED: "הופק PDF",
                         PDF_FAILED: "הפקת PDF נכשלה",
+                        PASSWORD_RESET_ISSUED: "הונפקה סיסמה זמנית",
+                        TEMPORARY_PASSWORD_USED: "נעשה שימוש בסיסמה זמנית",
+                        PASSWORD_CHANGED: "הסיסמה עודכנה",
                         RECOVERED: "שוחזרה גישה",
                         SESSION_REVOKED: "בוטלה גישה",
                       }[h.action as "CREATED"] ??
                       h.action}{" "}
-                    ·{" "}
+                    {h.versionId || h.reason ? " · " : ""}
                     {h.versionId
                       ? `גרסה ${doc.versions.find((v) => v.id === h.versionId)?.versionNumber ?? ""} · `
                       : ""}
@@ -704,7 +828,27 @@ function ApplicantAdminWorkspace() {
                     · היסטוריה פרטית
                   </Button>
                 ))}
-          </>
+            {doc.application.status === "DRAFT" &&
+              !doc.application.deletionPending &&
+              doc.canDeleteDraft && (
+                <Box sx={{ borderTop: 1, borderColor: "divider", pt: 2 }}>
+                  <Button
+                    color="error"
+                    size="small"
+                    disabled={busy || !!deletion}
+                    onClick={() =>
+                      setDeletion({
+                        id: doc.application.id,
+                        revision: doc.application.revision,
+                        confirmed: false,
+                      })
+                    }
+                  >
+                    מחיקת טיוטה
+                  </Button>
+                </Box>
+              )}
+          </Stack>
         )}
         <Dialog
           open={!!deletion}

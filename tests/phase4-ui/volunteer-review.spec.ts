@@ -424,7 +424,7 @@ test("missing clearance and PDF block approval; stale approval exposes no passwo
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "אישור ויצירת חשבון מתנדב" }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   await page.unroute("**/*");
   const h = await harness(page, { stale: true });
   await h.open();

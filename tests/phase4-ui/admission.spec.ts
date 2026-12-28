@@ -31,6 +31,7 @@ async function mock(
     corrections?: boolean;
     restricted?: boolean;
     pdfAvailable?: boolean;
+    draftCredentials?: "legacy" | "email" | "no-email";
     submitted?: boolean;
     renewalStatus?: "DRAFT" | "PENDING_REVIEW" | "CHANGES_REQUESTED" | "REJECTED";
   } = {},
@@ -152,8 +153,14 @@ async function mock(
     }
     if (path === `/parent-applications/admin/${id}`)
       return reply({
-        application: { ...state.application, status: "PENDING_REVIEW" },
-        versions: [
+        ...(options.draftCredentials ? {
+          application: state.application,
+          canDeleteDraft: true,
+          recoveryEligible: options.draftCredentials === "legacy",
+          authentication: options.draftCredentials === "legacy" ? undefined : "EXISTING_PASSWORD",
+          approvalNotificationEmail: options.draftCredentials === "email" ? "a***@example.invalid" : undefined,
+        } : {application: { ...state.application, status: "PENDING_REVIEW" }}),
+        versions: options.draftCredentials ? [] : [
           {
             id: "00000000-0000-4000-8000-000000000002",
             versionNumber: 1,
@@ -406,9 +413,8 @@ test("administrator review is separate and cannot approve without medical/PDF ev
     page.getByRole("button", { name: "אישור ויצירת חשבון חניך" }),
   ).toHaveCount(0);
   await page.getByRole("button", { name: "חניך בדיקה · טיוטה" }).click();
-  await expect(
-    page.getByRole("button", { name: "אישור ויצירת חשבון חניך" }),
-  ).toBeDisabled();
+  await expect(page.getByRole("button", { name: "אישור ויצירת חשבון חניך" })).toHaveCount(0);
+  await expect(page.getByText("ניסיון נוסף להפקת PDF")).toBeVisible();
   await page.screenshot({
     path: ".registration-qa/phase4-admin.png",
     fullPage: true,
@@ -533,4 +539,32 @@ test("registration preparation is hidden by default; enabled selector preserves 
     branchId: branch,
     registrationType: "TRAINEE",
   });
+});
+
+test.describe("Draft management", () => {
+  test.skip(process.env.DRAFT_ACTIONS_UI !== "true", "Requires the DEV password controls");
+for (const [width, draftCredentials] of [[320,"legacy"],[390,"no-email"],[1280,"email"]] as const) {
+  test(`selected draft actions at ${width}px`, async ({page}) => {
+    await mock(page, {draftCredentials});
+    await page.setViewportSize({width,height:900});
+    await page.goto("/phase4-demo.html?screen=admin");
+    const reset = page.getByRole("button",{name:"איפוס סיסמה לטיוטת הרשמה"});
+    const email = page.getByRole("button",{name:"אימות בעלות לשחזור סיסמה"});
+    const legacy = page.getByRole("button",{name:"הנפקת קוד שחזור חדש"});
+    await expect(page.getByText("חניך בדיקה · טיוטה")).toBeVisible();
+    await expect(reset.or(email).or(legacy)).toHaveCount(0);
+    await page.getByRole("button",{name:"חניך בדיקה · טיוטה"}).click();
+    await expect(reset).toBeVisible();
+    await expect(email).toHaveCount(draftCredentials==="email"?1:0);
+    await expect(legacy).toHaveCount(draftCredentials==="legacy"?1:0);
+    await expect(page.getByText("מחיקת טיוטה",{exact:true})).toBeVisible();
+    await expect(page.getByLabel("סיבת החזרה לתיקון או דחייה")).toHaveCount(0);
+    await expect(page.getByText("עמוד 1",{exact:true})).toHaveCount(0);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await reset.click();
+    await expect(page.getByRole("dialog").getByRole("checkbox")).toBeVisible();
+    await expect(page.getByLabel("תעודת זהות הפונה")).toHaveCount(0);
+  });
+}
+
 });
