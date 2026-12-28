@@ -452,10 +452,11 @@ export function createApplicationAdminApi() {
       ),
     detail: (id: string) =>
       safe(http.get<ApplicationDetail<RegistrationType>>(`/${id}`)),
-    deleteDraft: (id: string, expectedRevision: number) =>
+    deleteDraft: (id: string, expectedRevision: number, expectedStatus: string) =>
       safe(
         http.post<{ status: string }>(`/${id}/delete-draft`, {
           expectedRevision,
+          expectedStatus,
           confirmed: true,
         }),
       ),
@@ -479,7 +480,7 @@ export function createApplicationAdminApi() {
       ),
     review: (
       id: string,
-      action: "reject" | "request-changes",
+      action: "request-changes",
       reason: string,
       expectedVersionId: string,
     ) => safe(http.post(`/${id}/${action}`, { reason, expectedVersionId })),

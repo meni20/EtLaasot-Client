@@ -419,7 +419,7 @@ test("administrator review is separate and cannot approve without medical/PDF ev
     path: ".registration-qa/phase4-admin.png",
     fullPage: true,
   });
-  await page.getByLabel("סיבת החזרה לתיקון או דחייה").fill("סיבה בדויה לתיקון");
+  await page.getByLabel("סיבת החזרה לתיקון").fill("סיבה בדויה לתיקון");
   await page.getByRole("button", { name: "החזרה לתיקון" }).click();
   expect(
     calls.some(
@@ -557,8 +557,8 @@ for (const [width, draftCredentials] of [[320,"legacy"],[390,"no-email"],[1280,"
     await expect(reset).toBeVisible();
     await expect(email).toHaveCount(draftCredentials==="email"?1:0);
     await expect(legacy).toHaveCount(draftCredentials==="legacy"?1:0);
-    await expect(page.getByText("מחיקת טיוטה",{exact:true})).toBeVisible();
-    await expect(page.getByLabel("סיבת החזרה לתיקון או דחייה")).toHaveCount(0);
+    await expect(page.getByText("מחיקת בקשה",{exact:true})).toBeVisible();
+    await expect(page.getByLabel("סיבת החזרה לתיקון")).toHaveCount(0);
     await expect(page.getByText("עמוד 1",{exact:true})).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await reset.click();

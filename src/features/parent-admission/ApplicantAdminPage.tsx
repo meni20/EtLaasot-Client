@@ -78,10 +78,8 @@ function ApplicantAdminWorkspace() {
   const [status, setStatus] = useState(""),
     [search, setSearch] = useState("");
   const [confirmation, setConfirmation] = useState<{
-    action: "approve" | "reject";
     id: string;
     versionId: string;
-    reason: string;
     welcomeEmailConfirmed?: boolean;
   } | null>(null);
   const [welcomeResult, setWelcomeResult] = useState<{
@@ -94,6 +92,7 @@ function ApplicantAdminWorkspace() {
   const [deletion, setDeletion] = useState<{
     id: string;
     revision: number;
+    expectedStatus: string;
     confirmed: boolean;
     status?: string;
     error?: string;
@@ -238,6 +237,15 @@ function ApplicantAdminWorkspace() {
     ? volunteerApprovalBlockers(doc as ApplicationDetail<"VOLUNTEER">)
     : [];
   const canApprove = !!doc && canApproveApplication(doc) && !blockers.length;
+  const deleteAction = (app: {id:string; revision:number; status:string; deletionPending?:boolean}) =>
+    !app.deletionPending && (
+      <Box sx={{borderTop:1,borderColor:"divider",pt:2}}>
+        <Button color="error" variant="outlined" size="small" disabled={busy || !!deletion}
+          onClick={() => setDeletion({id:app.id,revision:app.revision,expectedStatus:app.status,confirmed:false})}>
+          מחיקת בקשה
+        </Button>
+      </Box>
+    );
   const existingPassword = doc?.authentication === "EXISTING_PASSWORD";
   const recipient = existingPassword
     ? doc?.approvalNotificationEmail
@@ -396,6 +404,7 @@ function ApplicantAdminWorkspace() {
                     setDeletion({
                       id: app.id,
                       revision: app.revision,
+                    expectedStatus: app.status,
                       confirmed: true,
                       status: "PENDING",
                     });
@@ -504,6 +513,7 @@ function ApplicantAdminWorkspace() {
               key={branchless.id}
               applicationId={branchless.id}
             />
+            {deleteAction(branchless)}
           </Stack>
         )}
         {doc && (
@@ -680,7 +690,7 @@ function ApplicantAdminWorkspace() {
               <>
                 <TextField
                   size="small"
-                  label="סיבת החזרה לתיקון או דחייה"
+                  label="סיבת החזרה לתיקון"
                   multiline
                   disabled={busy}
                   value={reason}
@@ -706,21 +716,6 @@ function ApplicantAdminWorkspace() {
                   >
                     החזרה לתיקון
                   </Button>
-                  <Button
-                    size="small"
-                    color="error"
-                    disabled={busy || !reason.trim()}
-                    onClick={() =>
-                      setConfirmation({
-                        action: "reject",
-                        id: selected,
-                        versionId: latest!.id,
-                        reason,
-                      })
-                    }
-                  >
-                    דחיית בקשה
-                  </Button>
                 </Stack>
                 {canApprove && (
                   <Stack gap={1}>
@@ -744,11 +739,9 @@ function ApplicantAdminWorkspace() {
                       disabled={busy || !verified}
                       onClick={() =>
                         setConfirmation({
-                          action: "approve",
-                          id: selected,
+                            id: selected,
                           versionId: latest!.id,
-                          reason: "",
-                        })
+                          })
                       }
                     >
                       {isVolunteer
@@ -828,26 +821,7 @@ function ApplicantAdminWorkspace() {
                     · היסטוריה פרטית
                   </Button>
                 ))}
-            {doc.application.status === "DRAFT" &&
-              !doc.application.deletionPending &&
-              doc.canDeleteDraft && (
-                <Box sx={{ borderTop: 1, borderColor: "divider", pt: 2 }}>
-                  <Button
-                    color="error"
-                    size="small"
-                    disabled={busy || !!deletion}
-                    onClick={() =>
-                      setDeletion({
-                        id: doc.application.id,
-                        revision: doc.application.revision,
-                        confirmed: false,
-                      })
-                    }
-                  >
-                    מחיקת טיוטה
-                  </Button>
-                </Box>
-              )}
+            {doc.application.status !== "APPROVED" && doc.canDeleteDraft && deleteAction(doc.application)}
           </Stack>
         )}
         <Dialog
@@ -859,14 +833,14 @@ function ApplicantAdminWorkspace() {
           maxWidth="sm"
           PaperProps={{ sx: { direction: "rtl" } }}
         >
-          <DialogTitle>מחיקת טיוטה לצמיתות</DialogTitle>
+          <DialogTitle>מחיקת בקשה לצמיתות</DialogTitle>
           <DialogContent>
             <Stack gap={2}>
               {!deletion?.status && (
                 <>
                   <Typography>
-                    פעולה זו בלתי הפיכה במערכת הפעילה. פרטי הטיוטה, החתימות,
-                    המסמכים וקודי הגישה יימחקו. רק לאחר השלמת המחיקה ניתן יהיה
+                    פעולה זו בלתי הפיכה במערכת הפעילה. הבקשה, כל הגרסאות שהוגשו, החתימות,
+                    המסמכים ופרטי הכניסה יימחקו. הגישה תיחסם מיד. רק לאחר השלמת המחיקה ניתן יהיה
                     להתחיל הרשמה חדשה עם אותה תעודת זהות. גיבויים היסטוריים אינם
                     נמחקים בפעולה זו.
                   </Typography>
@@ -880,13 +854,13 @@ function ApplicantAdminWorkspace() {
                         }
                       />
                     }
-                    label="אני מאשר/ת מחיקה בלתי הפיכה של הטיוטה במערכת הפעילה"
+                    label="אני מאשר/ת מחיקה בלתי הפיכה של הבקשה במערכת הפעילה"
                   />
                 </>
               )}
               {deletion?.status === "COMPLETE" ? (
                 <Alert severity="success">
-                  הטיוטה וקבציה נמחקו מהמערכת הפעילה. ניתן להתחיל הרשמה חדשה.
+                  הבקשה וקבציה נמחקו מהמערכת הפעילה. ניתן להתחיל הרשמה חדשה.
                 </Alert>
               ) : deletion?.status === "FAILED" ? (
                 <Alert severity="error">
@@ -923,10 +897,12 @@ function ApplicantAdminWorkspace() {
                     const result = await api.deleteDraft(
                       deletion.id,
                       deletion.revision,
+                      deletion.expectedStatus,
                     );
                     setDeletion((d) =>
                       d ? { ...d, status: result.status, error: undefined } : d,
                     );
+                    reset();
                     void cache.invalidateQueries({
                       queryKey: ["applications"],
                     });
@@ -936,7 +912,7 @@ function ApplicantAdminWorkspace() {
                         ? {
                             ...d,
                             error:
-                              "לא ניתן למחוק את הטיוטה. יש לבדוק הרשאה, מצב בקשה וגרסה עדכנית.",
+                              "לא ניתן למחוק את הבקשה. יש לבדוק הרשאה, מצב בקשה וגרסה עדכנית.",
                           }
                         : d,
                     );
@@ -949,7 +925,7 @@ function ApplicantAdminWorkspace() {
                   ? "שולח…"
                   : deletion?.status === "FAILED"
                     ? "ניסיון מחיקה נוסף"
-                    : "מחיקת טיוטה לצמיתות"}
+                    : "מחיקת בקשה לצמיתות"}
               </Button>
             )}
           </DialogActions>
@@ -1135,20 +1111,15 @@ function ApplicantAdminWorkspace() {
           dir="rtl"
           fullWidth
         >
-          <DialogTitle>
-            {confirmation?.action === "approve"
-              ? "אישור הבקשה ויצירת חשבון"
-              : "אישור דחיית בקשה"}
-          </DialogTitle>
+          <DialogTitle>אישור הבקשה ויצירת חשבון</DialogTitle>
           <DialogContent>
             <Typography>
-              {confirmation?.action === "approve"
-                ? existingPassword
+              {existingPassword
                   ? "הפעולה תיצור חשבון עבור הגרסה שנבדקה. המבקש יוכל להיכנס עם הסיסמה שבחר בעת ההרשמה."
                   : "הפעולה תיצור חשבון עבור הגרסה שנבדקה. סיסמה זמנית תוצג פעם אחת כגיבוי למסירה ידנית."
-                : `הבקשה תידחה. סיבה: ${confirmation?.reason ?? ""}`}
+}
             </Typography>
-            {confirmation?.action === "approve" &&
+            {confirmation &&
               emailEnabled &&
               recipient &&
               (existingPassword ? (
@@ -1200,7 +1171,7 @@ function ApplicantAdminWorkspace() {
                   label={`אימתתי שהכתובת ${recipient} מורשית לקבל קישור לבחירת סיסמה עבור החניך, ואני מאשר/ת שליחה אליה`}
                 />
               ))}
-            {confirmation?.action === "approve" &&
+            {confirmation &&
               (!emailEnabled || !recipient) && (
                 <Typography sx={{ mt: 1 }}>
                   {existingPassword
@@ -1221,7 +1192,7 @@ function ApplicantAdminWorkspace() {
                   const decision = confirmation;
                   setPassword("");
                   setShowPassword(false);
-                  if (decision.action === "approve") {
+
                     const result = await api.approve(
                       decision.id,
                       decision.versionId,
@@ -1239,22 +1210,13 @@ function ApplicantAdminWorkspace() {
                       setPassword("");
                     } else setPassword(result.temporaryPassword ?? "");
                     setPasswordExpires(result.temporaryPasswordExpiresAt ?? "");
-                  } else
-                    await api.review(
-                      decision.id,
-                      "reject",
-                      decision.reason,
-                      decision.versionId,
-                    );
                   setConfirmation(null);
                   setVerified(false);
                   setReason("");
                 })
               }
             >
-              {confirmation?.action === "approve"
-                ? "אישור ויצירת חשבון"
-                : "דחיית הבקשה"}
+              אישור ויצירת חשבון
             </Button>
           </DialogActions>
         </Dialog>
