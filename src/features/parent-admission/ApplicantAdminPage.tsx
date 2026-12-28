@@ -1,4 +1,5 @@
 import { RecoveryAuthorization } from "./RecoveryAuthorization";
+import { ApplicantAdminPasswordReset } from './ApplicantAdminPasswordReset';
 import { useReloadGuard } from "../../hooks/useReloadGuard";
 import { useEffect, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -247,6 +248,7 @@ function ApplicantAdminWorkspace() {
           בקשות הרשמה
         </Typography>
         <RecoveryAuthorization />
+        <ApplicantAdminPasswordReset />
         {approvalConfirmation && (
           <Alert severity="success" onClose={() => setApprovalConfirmation("")}>
             {approvalConfirmation}
@@ -453,6 +455,7 @@ function ApplicantAdminWorkspace() {
             {doc.application.feedbackReason && (
               <Alert severity="info">{doc.application.feedbackReason}</Alert>
             )}
+            {doc.application.status==='DRAFT'&&!doc.application.deletionPending&&<ApplicantAdminPasswordReset key={doc.application.id} applicationId={doc.application.id}/>}
             {doc.recoveryEligible === true && (
               <Button
                 variant="outlined"

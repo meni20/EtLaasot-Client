@@ -2,6 +2,7 @@ import { RecoveryAuthorization } from "../RecoveryAuthorization";
 import PasswordResetPage from "../PasswordRecovery";
 /* eslint-disable react-refresh/only-export-components -- This isolated QA entry mounts its own harness. */
 import { useState } from "react";
+import { ApplicantAdminPasswordReset } from '../ApplicantAdminPasswordReset';
 import { createRoot } from "react-dom/client";
 import { CacheProvider } from "@emotion/react";
 import createCache from "@emotion/cache";
@@ -108,7 +109,7 @@ function Harness() {
                   <Alert severity="warning">
                     Phase 4 QA · נתונים בדויים בלבד · ללא מערכת חיה
                   </Alert>
-                  {screen === "managers" ? (
+                  {screen === 'admin-password-reset' ? <ApplicantAdminPasswordReset/> : screen === "managers" ? (
                     <ManagersPage />
                   ) : screen === "recovery-admin-global" ? (
                     <RecoveryAuthorization />

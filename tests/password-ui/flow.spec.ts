@@ -18,11 +18,13 @@ async function mock(
     expired?: boolean;
     data?: Record<string, unknown>;
     branchId?: string;
+    temporary?: boolean;
   } = {},
 ) {
   let authorized = !!options.status,
     revision = 0,
     branchId: string | null = options.branchId ?? null;
+  let passwordChanged = false;
   let data: Record<string, unknown> = options.data ?? (
     options.type === "VOLUNTEER"
       ? {
@@ -96,12 +98,14 @@ async function mock(
       url.pathname.endsWith("/password/login")
     ) {
       if (options.failLogin) return reply(401, {});
+      if (options.temporary && !passwordChanged) return reply(201, { passwordChangeRequired: true, changeToken: "c".repeat(43), expiresAt: new Date(Date.now() + 600000).toISOString() });
       authorized = true;
       return reply(201, {
         sessionToken: "s".repeat(43),
         expiresAt: new Date(Date.now() + 86400000).toISOString(),
       });
     }
+    if (url.pathname.endsWith("/password/change")) { passwordChanged = true; return reply(201, {ok: true}); }
     if (url.pathname.endsWith("/branches"))
       return reply(200, [
         { id: "a", name: "סניף א", city: "בדיקה" },
@@ -199,6 +203,45 @@ test("new trainee: credentials, no recovery code, branch autosave and reload", a
     fullPage: true,
   });
 });
+for (const type of ["TRAINEE", "VOLUNTEER"] as const)
+  test(`temporary ${type} login requires a permanent password before draft access`, async ({
+    page,
+  }) => {
+    const state = await mock(page, {
+      known: "applicant",
+      temporary: true,
+      type,
+    });
+    await page.goto("/password-demo.html");
+    await enterId(page);
+    await page.getByLabel(/^סיסמה\s*\*?$/).fill("Temporary!123");
+    await page.getByRole("button", { name: "המשך", exact: true }).click();
+    await expect(page.getByLabel(/^אימות סיסמה/)).toBeVisible();
+    expect(state.calls.some((c) => c.path.endsWith("/me"))).toBe(false);
+    await page.getByLabel(/^סיסמה\s*\*?$/).fill("Permanent!456");
+    await page.getByLabel(/^אימות סיסמה/).fill("Permanent!456");
+    await page.getByRole("button", { name: "המשך", exact: true }).click();
+    await expect(
+      page.getByText(
+        "הסיסמה עודכנה. היכנסו עם הסיסמה החדשה כדי להמשיך בטיוטה.",
+      ),
+    ).toBeVisible();
+    expect(state.calls.some((c) => c.path.endsWith("/me"))).toBe(false);
+    await page.getByLabel(/^סיסמה\s*\*?$/).fill("Permanent!456");
+    await page.getByRole("button", { name: "המשך", exact: true }).click();
+    if(type==='TRAINEE') await personal(page);
+    await expect(page.getByLabel(/^שם\ פרטי/)).toBeVisible();
+    expect(state.calls.every((c) => !c.authorization)).toBe(true);
+    expect(
+      await page.evaluate(() =>
+        JSON.stringify({
+          local: { ...localStorage },
+          session: { ...sessionStorage },
+        }),
+      ),
+    ).not.toContain("c".repeat(43));
+  });
+
 test("new volunteer enters personal stage directly with branch selection", async ({
   page,
 }) => {
