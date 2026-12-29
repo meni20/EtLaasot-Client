@@ -194,10 +194,12 @@ async function harness(
         body: JSON.stringify(data),
       });
     const base = "/parent-applications/admin";
+    if (url.pathname.endsWith("/delete-draft")) return reply({status:"COMPLETE"});
     if (url.pathname === base) return reply({ rows: [summary()], count: 26 });
     if (url.pathname === `${base}/${appId}`)
       return reply({
         application: summary(),
+        canDeleteDraft: status !== "APPROVED",
         ...(emailEnabled
           ? {
               welcomeEmail: {
@@ -383,7 +385,7 @@ test("approval requires confirmation, hands off the password once and removes it
   await expect(password).toHaveCount(0);
   expect(h.errors).toEqual([]);
 });
-test("minor consent is read only; rejection and corrections carry the exact reviewed version and reason", async ({
+test("minor consent is read only; deletion requires confirmation and corrections carry the reviewed version", async ({
   page,
 }) => {
   let h = await harness(page, { minor: true });
@@ -391,7 +393,7 @@ test("minor consent is read only; rejection and corrections carry the exact revi
   await expect(
     page.getByRole("heading", { name: "אישור הורים", exact: true }),
   ).toBeVisible();
-  await page.getByLabel("סיבת החזרה לתיקון או דחייה").fill("נא לתקן פרטים");
+  await page.getByLabel("סיבת החזרה לתיקון").fill("נא לתקן פרטים");
   await page.getByRole("button", { name: "החזרה לתיקון", exact: true }).click();
   await expect
     .poll(() => h.calls.find((c) => c.path.endsWith("/request-changes"))?.body)
@@ -399,16 +401,18 @@ test("minor consent is read only; rejection and corrections carry the exact revi
   await page.unroute("**/*");
   h = await harness(page);
   await h.open();
-  await page.getByLabel("סיבת החזרה לתיקון או דחייה").fill("סיבה מקומית");
-  await page.getByRole("button", { name: "דחיית בקשה" }).click();
-  expect(h.calls.filter((c) => c.path.endsWith("/reject"))).toHaveLength(0);
-  await page.getByRole("button", { name: "ביטול", exact: true }).click();
-  expect(h.calls.filter((c) => c.path.endsWith("/reject"))).toHaveLength(0);
-  await page.getByRole("button", { name: "דחיית בקשה" }).click();
-  await page.getByRole("button", { name: "דחיית הבקשה", exact: true }).click();
-  await expect
-    .poll(() => h.calls.find((c) => c.path.endsWith("/reject"))?.body)
-    .toMatchObject({ expectedVersionId: versionId, reason: "סיבה מקומית" });
+  await expect(page.getByText("דחיית בקשה")).toHaveCount(0);
+  const remove = page.getByRole("button", {name:"מחיקת בקשה", exact:true});
+  await remove.click();
+  await page.getByRole("button", {name:"ביטול", exact:true}).click();
+  expect(h.calls.filter(c=>c.path.endsWith("/delete-draft"))).toHaveLength(0);
+  await remove.click();
+  const confirm = page.getByRole("button",{name:"מחיקת בקשה לצמיתות"});
+  await expect(confirm).toBeDisabled();
+  await page.getByRole("dialog").getByRole("checkbox").check();
+  await confirm.click();
+  await expect.poll(()=>h.calls.find(c=>c.path.endsWith("/delete-draft"))?.body)
+    .toEqual({expectedRevision:1,expectedStatus:"PENDING_REVIEW",confirmed:true});
   expect(h.calls.filter((c) => c.path.endsWith("/approve"))).toHaveLength(0);
 });
 test("missing clearance and PDF block approval; stale approval exposes no password", async ({
@@ -424,7 +428,7 @@ test("missing clearance and PDF block approval; stale approval exposes no passwo
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "אישור ויצירת חשבון מתנדב" }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   await page.unroute("**/*");
   const h = await harness(page, { stale: true });
   await h.open();

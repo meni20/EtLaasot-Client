@@ -72,7 +72,15 @@ export interface ApplicantClient<T extends RegistrationType = "TRAINEE"> {
   passwordLogin?(input: {
     identifier: string;
     password: string;
-  }): Promise<{ sessionToken: string; expiresAt: string }>;
+  }): Promise<
+    | { sessionToken: string; expiresAt: string }
+    | { passwordChangeRequired: true; changeToken: string; expiresAt: string }
+  >;
+  changeTemporaryPassword?(input: {
+    changeToken: string;
+    password: string;
+    confirmation: string;
+  }): Promise<{ ok: true }>;
   branches(): Promise<{ id: string; name: string; city: string }[]>;
   start(
     identifier: string,
@@ -185,14 +193,19 @@ export function createApplicantClient<T extends RegistrationType = "TRAINEE">(
       return result;
     },
     passwordLogin: async (input) => {
-      const result = await call<{ sessionToken: string; expiresAt: string }>(
-        "POST",
-        "/parent-applications/password/login",
-        input,
-      );
-      token = result.sessionToken;
+      const result = await call<
+        | { sessionToken: string; expiresAt: string }
+        | {
+            passwordChangeRequired: true;
+            changeToken: string;
+            expiresAt: string;
+          }
+      >("POST", "/parent-applications/password/login", input);
+      token = "sessionToken" in result ? result.sessionToken : undefined;
       return result;
     },
+    changeTemporaryPassword: (input) =>
+      call("POST", "/parent-applications/password/change", input),
     identify: (id, passwordFlow = false) =>
       call("POST", "/auth/identify", {
         identifier: id,
@@ -439,10 +452,11 @@ export function createApplicationAdminApi() {
       ),
     detail: (id: string) =>
       safe(http.get<ApplicationDetail<RegistrationType>>(`/${id}`)),
-    deleteDraft: (id: string, expectedRevision: number) =>
+    deleteDraft: (id: string, expectedRevision: number, expectedStatus: string) =>
       safe(
         http.post<{ status: string }>(`/${id}/delete-draft`, {
           expectedRevision,
+          expectedStatus,
           confirmed: true,
         }),
       ),
@@ -466,7 +480,7 @@ export function createApplicationAdminApi() {
       ),
     review: (
       id: string,
-      action: "reject" | "request-changes",
+      action: "request-changes",
       reason: string,
       expectedVersionId: string,
     ) => safe(http.post(`/${id}/${action}`, { reason, expectedVersionId })),

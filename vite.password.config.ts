@@ -5,6 +5,8 @@ export default mergeConfig(base, {
   server: { host: "127.0.0.1", port: 5194, strictPort: true, open: false },
   optimizeDeps: { entries: ["password-demo.html"] },
   define: {
+    "import.meta.env.VITE_APPLICANT_ADMIN_RESET_ENABLED": JSON.stringify("true"),
+    "import.meta.env.VITE_PARENT_REGISTRATION_ENVIRONMENT": JSON.stringify("dev"),
     "import.meta.env.VITE_APPLICANT_PASSWORD_AUTH_ENABLED": JSON.stringify(
       process.env.PASSWORD_UI_DISABLED === "true" ? "false" : "true",
     ),

@@ -38,7 +38,7 @@ export function RecoveryAuthorization({
   };
   return (
     <>
-      <Button onClick={() => setOpen(true)}>אימות בעלות לשחזור סיסמה</Button>
+      <Button size="small" variant="outlined" onClick={() => setOpen(true)}>אימות בעלות לשחזור סיסמה</Button>
       <Dialog open={open} onClose={close} dir="rtl" fullWidth>
         <DialogTitle>אימות חד־פעמי לשחזור סיסמה</DialogTitle>
         <DialogContent>
