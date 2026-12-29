@@ -13,6 +13,7 @@ import { BranchContext } from "../../src/contexts/useBranch";
 import { DataProvider } from "../../src/contexts/DataContext.context";
 import { AttendanceCheckinPage } from "../../src/pages/Mobile/AttendanceCheckin/AttendanceCheckin";
 import { EventPage } from "../../src/pages/DesktopPages/EventPage/Event";
+import { EventDetailsMobile } from "../../src/pages/Mobile/EventMobile/EventDetailsMobile";
 import { EventMobile } from "../../src/pages/Mobile/EventMobile/EventMobile";
 import { PwaUpdatePrompt } from "../../src/components/PwaUpdatePrompt/PwaUpdatePrompt";
 import {
@@ -131,7 +132,7 @@ createRoot(document.getElementById("root")!).render(
                     <Routes>
                       <Route
                         path="/events/:eventId/attendance"
-                        element={<AttendanceCheckinPage />}
+                        element={screen === "event-details" ? <EventDetailsMobile /> : <AttendanceCheckinPage />}
                       />
                     </Routes>
                   )}

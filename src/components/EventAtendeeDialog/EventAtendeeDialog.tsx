@@ -2,6 +2,7 @@ import { useReloadGuard } from "../../hooks/useReloadGuard";
 import {
   isEligibleForAudience,
   eventAccessError,
+  REGISTRATION_CLOSED_MESSAGE,
 } from "../../constants/event-audience.constants";
 import * as React from "react";
 import { createPortal } from "react-dom";
@@ -102,6 +103,19 @@ export const EventAtendeeDialog: React.FC<IEventAtendeeDialogProps> = ({
     },
     [eventId, queryClient],
   );
+
+  const registrationMutation = useMutation({
+    mutationFn: (closed: boolean) => eventService.setRegistrationClosed(eventId, closed),
+    onSuccess: async ({ registrationClosed }) => {
+      const key = ["attendeesByEvent", eventId];
+      await queryClient.cancelQueries({ queryKey: key });
+      queryClient.setQueryData<IEventParticipants>(key, (current) =>
+        current && { ...current, registrationClosed },
+      );
+      void queryClient.invalidateQueries({ queryKey: ["events"] });
+      void queryClient.invalidateQueries({ queryKey: ["upcomingEvents"] });
+    },
+  });
 
   const pairMutation = useMutation({
     mutationFn: ({
@@ -388,7 +402,7 @@ export const EventAtendeeDialog: React.FC<IEventAtendeeDialogProps> = ({
     window.print();
   }, []);
 
-  useReloadGuard(!!(open && (selectedMentorId || selectedTraineeId || isAssignmentsDialogOpen)) || pairMutation.isPending || deletePairingMutation.isPending || deleteAttendeeMutation.isPending || sendAssignmentsMutation.isPending);
+  useReloadGuard(!!(open && (selectedMentorId || selectedTraineeId || isAssignmentsDialogOpen)) || pairMutation.isPending || deletePairingMutation.isPending || deleteAttendeeMutation.isPending || sendAssignmentsMutation.isPending || registrationMutation.isPending);
   return (
     <>
       <Dialog
@@ -456,6 +470,29 @@ export const EventAtendeeDialog: React.FC<IEventAtendeeDialogProps> = ({
           </IconButton>
         </Box>
 
+        {participants?.canManageRegistration && (
+          <Stack direction="row" alignItems="center" justifyContent="center" gap={2} sx={{ px: 2, py: 1 }}>
+            {participants.registrationClosed && (
+              <Typography role="status" color="text.secondary" fontWeight={700}>
+                {REGISTRATION_CLOSED_MESSAGE}
+              </Typography>
+            )}
+            <Button
+              size="small"
+              variant="outlined"
+              color={participants.registrationClosed ? "primary" : "warning"}
+              disabled={registrationMutation.isPending || isFetchingAttendees}
+              onClick={() => registrationMutation.mutate(!participants.registrationClosed)}
+            >
+              {participants.registrationClosed ? "פתיחת הרשמה" : "סגירת הרשמה"}
+            </Button>
+          </Stack>
+        )}
+        {registrationMutation.isError && (
+          <Alert severity="error">
+            {eventAccessError(registrationMutation.error, "עדכון מצב ההרשמה נכשל. נסו שוב.")}
+          </Alert>
+        )}
         <Box className={classes.dialogContent}>
           {isFetchingAttendees ? (
             <Box className={classes.loadingState}>

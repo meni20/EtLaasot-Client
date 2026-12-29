@@ -1,3 +1,4 @@
+import { REGISTRATION_CLOSED_MESSAGE } from "../../constants/event-audience.constants";
 import { Box, Chip, Stack, Typography } from "@mui/material";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CalendarTodayOutlinedIcon from "@mui/icons-material/CalendarTodayOutlined";
@@ -89,6 +90,9 @@ export const EventSummaryCard: React.FC<EventSummaryCardProps> = ({
   featured = false,
 }) => {
   const isRegistered = attendanceIntent !== "NONE";
+  const attendanceLabel = event.registrationClosed
+    ? `${ATTENDANCE_STATUS_LABELS[attendanceIntent]} · ${REGISTRATION_CLOSED_MESSAGE}`
+    : ATTENDANCE_STATUS_LABELS[attendanceIntent];
   const eventType = event.eventType ? EVENT_TYPES[event.eventType] : undefined;
   const eventName = decodeUnicodeEscapes(event.name);
   const eventAddress = decodeUnicodeEscapes(event.address);
@@ -116,7 +120,7 @@ export const EventSummaryCard: React.FC<EventSummaryCardProps> = ({
       role={onClick ? "button" : undefined}
       tabIndex={onClick ? 0 : undefined}
       aria-label={`${eventName}, ${formatDate(event.startDate)}, ${
-        ATTENDANCE_STATUS_LABELS[attendanceIntent]
+        attendanceLabel
       }`}
       sx={{
         position: "relative",
@@ -353,7 +357,7 @@ export const EventSummaryCard: React.FC<EventSummaryCardProps> = ({
                 fontWeight: 800,
               }}
             >
-              {ATTENDANCE_STATUS_LABELS[attendanceIntent]}
+              {attendanceLabel}
             </Typography>
           </Box>
         </Box>

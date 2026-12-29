@@ -112,6 +112,14 @@ export class EventService {
     return res.data;
   }
 
+  public async setRegistrationClosed(eventId: string, registrationClosed: boolean) {
+    const res = await this.api.put<{ registrationClosed: boolean }>(
+      `/${eventId}/registration`,
+      { registrationClosed },
+    );
+    return res.data;
+  }
+
   public async getEventParticipants(
     eventId: string,
   ): Promise<IEventParticipants> {

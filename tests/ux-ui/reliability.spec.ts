@@ -329,3 +329,61 @@ test("profile editing and failed profile save defer updates until editing is clo
   await page.getByRole("button", { name: "ביטול", exact: true }).click();
   await expect(page.getByRole("button", { name: "עדכון עכשיו" })).toBeEnabled();
 });
+
+test("event registration can close and reopen without changing manual participant controls", async ({ page }) => {
+  let closed = false;
+  const changes: boolean[] = [];
+  await local(page, async (route, path) => {
+    if (path === "/event/get-all-events") {
+      await route.fulfill({ json: [{
+        id: "ux-event", name: "אירוע בדיקה", branchId: "ux-branch",
+        startDate: "2099-01-01T10:00:00Z", endDate: "2099-01-01T12:00:00Z",
+        attendees: [], registrationClosed: closed,
+      }] });
+    } else if (path === "/event/ux-event/participants") {
+      await route.fulfill({ json: {
+        paired: [], unpairedMentors: [], unpairedTrainees: [],
+        registrationClosed: closed, canManageRegistration: true,
+      } });
+    } else if (path === "/event/ux-event/registration") {
+      expect(route.request().method()).toBe("PUT");
+      closed = route.request().postDataJSON().registrationClosed;
+      changes.push(closed);
+      await route.fulfill({ json: { registrationClosed: closed } });
+    } else return false;
+    return true;
+  });
+  await page.goto("/ux-demo.html?screen=desktop");
+  await page.getByRole("button", { name: /רשומים לאירוע/ }).click();
+  await page.getByRole("button", { name: "סגירת הרשמה" }).click();
+  await expect(page.getByText("ההרשמה סגורה", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "הוסף משתתף" })).toBeEnabled();
+  await page.getByRole("button", { name: "פתיחת הרשמה" }).click();
+  await expect(page.getByText("ההרשמה סגורה", { exact: true })).toHaveCount(0);
+  expect(changes).toEqual([true, false]);
+});
+
+test("a stale mobile RSVP displays closed registration and preserves attendance", async ({ page }) => {
+  let closed = false;
+  await local(page, async (route, path) => {
+    if (path === "/event/get-all-events") {
+      await route.fulfill({ json: [{
+        id: "ux-event", name: "אירוע בדיקה", branchId: "ux-branch",
+        startDate: "2099-01-01T10:00:00Z", endDate: "2099-01-01T12:00:00Z",
+        attendees: [{ userId: "ux-user" }], registrationClosed: closed,
+      }] });
+    } else if (path === "/attendee/ux-event/attendance-intent") {
+      closed = true;
+      await route.fulfill({ status: 409, json: { code: "EVENT_REGISTRATION_CLOSED" } });
+    } else return false;
+    return true;
+  });
+  await page.goto("/ux-demo.html?screen=event-details&role=volunteer");
+  await page.getByRole("button", { name: /לא מגיע/ }).click();
+  await expect(page.getByText("ההרשמה סגורה", { exact: true })).toBeVisible();
+  await expect(page.getByText("נרשמת", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /מגיע/ })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText("ההרשמה סגורה", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /מגיע/ })).toHaveCount(0);
+});

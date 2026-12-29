@@ -1,6 +1,8 @@
 import {
   EVENT_AUDIENCE_LABELS,
   eventAccessError,
+  REGISTRATION_CLOSED_MESSAGE,
+  isRegistrationClosedError,
 } from "../../../constants/event-audience.constants";
 import { useState } from "react";
 import {
@@ -137,7 +139,14 @@ export const EventDetailsMobile: React.FC = () => {
       currentEventId: string;
       intent: AttendanceIntent;
     }) => attendeeService.updateAttendanceIntent(currentEventId, intent),
-    onError: () => {
+    onError: (error, { currentEventId }) => {
+      if (isRegistrationClosedError(error)) {
+        queryClient.setQueriesData<IEvent[]>({ queryKey: ["events"] }, (events) =>
+          events?.map((item) =>
+            item.id === currentEventId ? { ...item, registrationClosed: true } : item,
+          ),
+        );
+      }
       void queryClient.invalidateQueries({ queryKey: ["events"] });
     },
     onSuccess: (_updatedParticipants, { currentEventId }) => {
@@ -167,7 +176,7 @@ export const EventDetailsMobile: React.FC = () => {
     currentEvent: IEvent,
     intent: AttendanceIntent,
   ) => {
-    if (!currentEvent.id) return;
+    if (!currentEvent.id || currentEvent.registrationClosed) return;
     attendanceIntentMutation.mutate({
       currentEventId: currentEvent.id,
       intent,
@@ -320,7 +329,8 @@ export const EventDetailsMobile: React.FC = () => {
           <Chip
             label={`קהל יעד: ${EVENT_AUDIENCE_LABELS[event.audience ?? "ALL"]}`}
           />
-          {attendanceIntentMutation.isError && (
+          {event.registrationClosed && <Alert severity="info">{REGISTRATION_CLOSED_MESSAGE}</Alert>}
+          {attendanceIntentMutation.isError && !isRegistrationClosedError(attendanceIntentMutation.error) && (
             <Alert severity="error">
               {eventAccessError(
                 attendanceIntentMutation.error,
@@ -333,66 +343,68 @@ export const EventDetailsMobile: React.FC = () => {
               <Box className={styles.rsvpHeader}>
                 <Box>
                   <Typography className={styles.rsvpTitle}>
-                    מי מגיע לאירוע?
+                    {event.registrationClosed ? "מצב ההשתתפות" : "מי מגיע לאירוע?"}
                   </Typography>
                   <Typography className={styles.rsvpStatus}>
                     {ATTENDANCE_STATUS_LABELS[selectedIntent]}
                   </Typography>
                 </Box>
               </Box>
-              <Box className={styles.rsvpGrid}>
-                {visibleAttendanceOptions.map((option) => {
-                  const isSelected = selectedIntent === option.intent;
+              {!event.registrationClosed && (
+                <Box className={styles.rsvpGrid}>
+                  {visibleAttendanceOptions.map((option) => {
+                    const isSelected = selectedIntent === option.intent;
 
-                  return (
-                    <Button
-                      key={option.intent}
-                      variant="outlined"
-                      className={styles.rsvpOptionCard}
-                      aria-pressed={isSelected}
-                      aria-label={`${option.label} - ${ATTENDANCE_STATUS_LABELS[option.intent]}`}
-                      onClick={() => handleAttendanceIntent(event, option.intent)}
-                      disabled={attendanceIntentMutation.isPending}
-                      sx={{
-                        bgcolor: isSelected
-                          ? "var(--color-primary)"
-                          : "var(--color-surface, #fff)",
-                        borderColor: isSelected
-                          ? "var(--color-primary)"
-                          : "var(--color-border, #dadde3)",
-                        color: isSelected ? "#fff" : "var(--color-text, #1d1d1f)",
-                        boxShadow: isSelected
-                          ? "0 6px 16px rgba(var(--color-primary-rgb), 0.22)"
-                          : "none",
-                        "&:hover": {
+                    return (
+                      <Button
+                        key={option.intent}
+                        variant="outlined"
+                        className={styles.rsvpOptionCard}
+                        aria-pressed={isSelected}
+                        aria-label={`${option.label} - ${ATTENDANCE_STATUS_LABELS[option.intent]}`}
+                        onClick={() => handleAttendanceIntent(event, option.intent)}
+                        disabled={attendanceIntentMutation.isPending}
+                        sx={{
                           bgcolor: isSelected
-                            ? "var(--color-primary-dark)"
-                            : "var(--color-primary-soft)",
-                          borderColor: "var(--color-primary)",
-                          boxShadow: isSelected
-                            ? "0 6px 16px rgba(var(--color-primary-rgb), 0.22)"
-                            : "none",
-                        },
-                        "&.Mui-disabled": {
-                          color: isSelected
-                            ? "#fff"
-                            : "var(--color-text-muted, #6e737a)",
+                            ? "var(--color-primary)"
+                            : "var(--color-surface, #fff)",
                           borderColor: isSelected
                             ? "var(--color-primary)"
                             : "var(--color-border, #dadde3)",
-                        },
-                      }}
-                    >
-                      <Typography className={styles.rsvpOptionIcon}>
-                        {option.icon}
-                      </Typography>
-                      <Typography className={styles.rsvpOptionLabel}>
-                        {option.label}
-                      </Typography>
-                    </Button>
-                  );
-                })}
-              </Box>
+                          color: isSelected ? "#fff" : "var(--color-text, #1d1d1f)",
+                          boxShadow: isSelected
+                            ? "0 6px 16px rgba(var(--color-primary-rgb), 0.22)"
+                            : "none",
+                          "&:hover": {
+                            bgcolor: isSelected
+                              ? "var(--color-primary-dark)"
+                              : "var(--color-primary-soft)",
+                            borderColor: "var(--color-primary)",
+                            boxShadow: isSelected
+                              ? "0 6px 16px rgba(var(--color-primary-rgb), 0.22)"
+                              : "none",
+                          },
+                          "&.Mui-disabled": {
+                            color: isSelected
+                              ? "#fff"
+                              : "var(--color-text-muted, #6e737a)",
+                            borderColor: isSelected
+                              ? "var(--color-primary)"
+                              : "var(--color-border, #dadde3)",
+                          },
+                        }}
+                      >
+                        <Typography className={styles.rsvpOptionIcon}>
+                          {option.icon}
+                        </Typography>
+                        <Typography className={styles.rsvpOptionLabel}>
+                          {option.label}
+                        </Typography>
+                      </Button>
+                    );
+                  })}
+                </Box>
+              )}
             </Box>
           )}
         </Box>
