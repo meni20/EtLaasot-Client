@@ -2,6 +2,7 @@ import type { EventAudience } from "../constants/event-audience.constants";
 import type { IUser } from "./user.interface";
 
 export interface IEvent {
+  registrationClosed?: boolean;
   audience?: EventAudience;
   id?: string;
   name: string;
@@ -63,6 +64,8 @@ export interface IEventPairing {
 }
 
 export interface IEventParticipants {
+  registrationClosed?: boolean;
+  canManageRegistration?: boolean;
   paired: IEventPairing[];
   unpairedMentors: IAttendees[];
   unpairedTrainees: IAttendees[];

@@ -27,8 +27,15 @@ export function isEligibleForAudience(
   );
 }
 
+export const REGISTRATION_CLOSED_MESSAGE = "ההרשמה סגורה";
+
+export function isRegistrationClosedError(error: unknown) {
+  return isAxiosError(error) && error.response?.data?.code === "EVENT_REGISTRATION_CLOSED";
+}
+
 export function eventAccessError(error: unknown, fallback: string) {
   if (!isAxiosError(error)) return fallback;
+  if (isRegistrationClosedError(error)) return REGISTRATION_CLOSED_MESSAGE;
   const code = error.response?.data?.code;
   if (typeof code === "string" && code.startsWith("ACTIVITY_")) return apiErrorMessage(error, fallback);
   if (error.response?.status === 403)
