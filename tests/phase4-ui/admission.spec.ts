@@ -543,12 +543,20 @@ test("registration preparation is hidden by default; enabled selector preserves 
 
 test.describe("Draft management", () => {
   test.skip(process.env.DRAFT_ACTIONS_UI !== "true", "Requires the DEV password controls");
+  test("reset is available for an application awaiting corrections", async ({ page }) => {
+    await mock(page, { corrections: true, draftCredentials: "no-email" });
+    await page.goto("/phase4-demo.html?screen=admin");
+    await page.getByRole("button", { name: "חניך בדיקה · נדרשים תיקונים" }).click();
+    await page.getByRole("button", { name: "איפוס סיסמה לבקשת הרשמה" }).click();
+    await expect(page.getByRole("dialog").getByRole("checkbox")).toBeVisible();
+    await expect(page.getByRole("button", { name: "הנפקת סיסמה זמנית" })).toBeDisabled();
+  });
 for (const [width, draftCredentials] of [[320,"legacy"],[390,"no-email"],[1280,"email"]] as const) {
   test(`selected draft actions at ${width}px`, async ({page}) => {
     await mock(page, {draftCredentials});
     await page.setViewportSize({width,height:900});
     await page.goto("/phase4-demo.html?screen=admin");
-    const reset = page.getByRole("button",{name:"איפוס סיסמה לטיוטת הרשמה"});
+    const reset = page.getByRole("button",{name:"איפוס סיסמה לבקשת הרשמה"});
     const email = page.getByRole("button",{name:"אימות בעלות לשחזור סיסמה"});
     const legacy = page.getByRole("button",{name:"הנפקת קוד שחזור חדש"});
     await expect(page.getByText("חניך בדיקה · טיוטה")).toBeVisible();

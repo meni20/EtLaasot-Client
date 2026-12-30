@@ -567,7 +567,8 @@ function ApplicantAdminWorkspace() {
                   flexWrap="wrap"
                   sx={{ "&:empty": { display: "none" } }}
                 >
-                  {doc.application.status === "DRAFT" && (
+                  {(doc.application.status === "DRAFT" ||
+                    doc.application.status === "CHANGES_REQUESTED") && (
                     <ApplicantAdminPasswordReset
                       key={selected}
                       applicationId={selected}
