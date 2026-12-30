@@ -47,15 +47,15 @@ export function ApplicantAdminPasswordReset({
   return (
     <>
       <Button size="small" variant="outlined" onClick={() => setOpen(true)}>
-        איפוס סיסמה לטיוטת הרשמה
+        איפוס סיסמה לבקשת הרשמה
       </Button>
       <Dialog open={open} onClose={close} dir="rtl" fullWidth>
         <DialogTitle>איפוס סיסמה לאחר אימות זהות</DialogTitle>
         <DialogContent>
           <Stack gap={2}>
             <Alert severity="info">
-              מיועד לטיוטת חניך או מתנדב, גם ללא אימייל. יש לאמת זהות בערוץ
-              עצמאי. הפעולה מנתקת כניסות קיימות ושומרת את כל נתוני הטיוטה. טיוטה
+              מיועד לבקשת חניך או מתנדב בטיוטה או עם תיקונים נדרשים, גם ללא אימייל.
+              יש לאמת זהות בערוץ עצמאי. הפעולה מנתקת כניסות קיימות ושומרת את כל נתוני הבקשה. טיוטה
               ללא סניף דורשת מנהל־על.
             </Alert>
             {!applicationId && !result && (
@@ -129,7 +129,7 @@ export function ApplicantAdminPasswordReset({
                   setResult(r.data);
                 } catch {
                   setError(
-                    "לא ניתן לאפס. בדקו הרשאות, מצב טיוטה והיעדר מחיקה בטיפול. לאחר תקלה בתקשורת אפשר להנפיק מחדש; סיסמה קודמת תבוטל.",
+                    "לא ניתן לאפס. בדקו הרשאות, מצב הבקשה והיעדר מחיקה בטיפול. לאחר תקלה בתקשורת אפשר להנפיק מחדש; סיסמה קודמת תבוטל.",
                   );
                 } finally {
                   setBusy(false);
