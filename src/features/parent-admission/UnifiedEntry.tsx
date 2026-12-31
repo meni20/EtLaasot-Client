@@ -278,17 +278,6 @@ export function UnifiedEntry({
             </Alert>
           )}
           {!client && <Alert severity="error">הכניסה אינה זמינה כרגע.</Alert>}
-          {step === "ID" && passkeysSupported() && (
-            <Button
-              type="button"
-              variant="outlined"
-              startIcon={<FingerprintOutlinedIcon />}
-              disabled={busy}
-              onClick={() => void authenticateWithPasskey()}
-            >
-              כניסה עם מפתח גישה
-            </Button>
-          )}
           <TextField
             autoFocus={step === "ID"}
             fullWidth
@@ -436,6 +425,17 @@ export function UnifiedEntry({
                 : step === "ID"
                   ? "כניסה"
                   : "המשך"}
+            </Button>
+          )}
+          {step === "ID" && passkeysSupported() && (
+            <Button
+              type="button"
+              variant="outlined"
+              startIcon={<FingerprintOutlinedIcon />}
+              disabled={busy}
+              onClick={() => void authenticateWithPasskey()}
+            >
+              כניסה עם מפתח גישה
             </Button>
           )}
           {step === "ID" && (
