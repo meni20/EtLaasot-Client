@@ -46,7 +46,6 @@ const loginField = {
     "&.Mui-focused fieldset": { borderColor: "var(--color-primary)" },
   },
   "& input": { py: 1.5, px: 0, textAlign: "right", fontSize: 18 },
-  "& input::placeholder": { opacity: 0.55 },
 };
 
 const loginButton = {
