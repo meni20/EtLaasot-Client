@@ -385,15 +385,21 @@ for(const enabled of [false,true])test(`passkey visibility follows active creden
   if(enabled)await expect(page.getByRole('button',{name:'כניסה ביומטרית'})).toBeVisible();
   else await expect(page.getByRole('button',{name:'כניסה ביומטרית'})).toHaveCount(0);
 });
-test('passkey stays hidden on a new browser and unsupported devices',async({page})=>{
+test('new browsers offer discoverable sign-in before ID and hide ID-bound passkeys without hints',async({page})=>{
   await mock(page,{known:'account'});
-  await page.goto('/password-demo.html');await enterId(page);
+  await page.goto('/password-demo.html');
+  const discoverable = page.getByRole('button', {name:'כניסה עם מפתח גישה'});
+  await expect(discoverable).toBeVisible();
+  await enterId(page);
+  await expect(discoverable).toHaveCount(0);
   await expect(page.getByRole('button',{name:'כניסה ביומטרית'})).toHaveCount(0);
   await page.addInitScript(()=>{
     localStorage.setItem('passkey-login-hints',JSON.stringify(['hint']));
     Object.defineProperty(window,'PublicKeyCredential',{value:undefined});
   });
-  await page.reload();await enterId(page);
+  await page.reload();
+  await expect(discoverable).toHaveCount(0);
+  await enterId(page);
   await expect(page.getByRole('button',{name:'כניסה ביומטרית'})).toHaveCount(0);
 });
 test("legacy recovery is available explicitly and cannot start a new code-based registration", async ({

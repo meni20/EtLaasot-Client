@@ -93,11 +93,14 @@ export const passkeyService = {
     return result;
   },
 
-  async authenticate(identifier: string) {
+  async authenticate(identifier?: string) {
     const { data } = await api.post<{
       challengeId: string;
       options: PublicKeyCredentialRequestOptionsJSON;
-    }>("/authentication/options", { identifier, hints: hints() });
+    }>(
+      identifier === undefined ? "/discoverable/options" : "/authentication/options",
+      identifier === undefined ? {} : { identifier, hints: hints() },
+    );
     const response = await startAuthentication({ optionsJSON: data.options });
     return (
       await api.post<{ token?: string }>("/authentication/verify", {

@@ -24,6 +24,7 @@ import { RegistrationError } from "../parent-registration/api";
 import type { ApplicantClient } from "./api";
 import type { RegistrationType } from "./registration-type";
 import { passwordApplicantClient } from "./password-flow";
+import { passkeysSupported } from "../../services/passkey.service";
 import { usePasskeyVisibility } from "../../components/PasskeySettings/usePasskeyVisibility";
 
 export function UnifiedEntry({
@@ -190,7 +191,7 @@ export function UnifiedEntry({
     setBusy(true);
     setError("");
     try {
-      await loginWithPasskey(identifier);
+      await loginWithPasskey(step === "ID" ? undefined : identifier);
     } catch (caught) {
       setError(
         caught instanceof DOMException && caught.name === "NotAllowedError"
@@ -256,6 +257,17 @@ export function UnifiedEntry({
             </Alert>
           )}
           {!client && <Alert severity="error">הכניסה אינה זמינה כרגע.</Alert>}
+          {step === "ID" && passkeysSupported() && (
+            <Button
+              type="button"
+              variant="outlined"
+              startIcon={<FingerprintOutlinedIcon />}
+              disabled={busy}
+              onClick={() => void authenticateWithPasskey()}
+            >
+              כניסה עם מפתח גישה
+            </Button>
+          )}
           <TextField
             autoFocus={step === "ID"}
             fullWidth

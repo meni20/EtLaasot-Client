@@ -18,7 +18,7 @@ export class AuthService {
     return res.data;
   }
 
-  public async loginWithPasskey(identifier: string) {
+  public async loginWithPasskey(identifier?: string) {
     return passkeyService.authenticate(identifier);
   }
 
