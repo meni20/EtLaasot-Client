@@ -86,7 +86,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
     }
   }, []);
 
-  const loginWithPasskey = useCallback(async (identifier: string) => {
+  const loginWithPasskey = useCallback(async (identifier?: string) => {
     try {
       const data = await authService.loginWithPasskey(identifier);
       const accessToken =
