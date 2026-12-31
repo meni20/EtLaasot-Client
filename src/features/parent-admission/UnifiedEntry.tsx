@@ -25,7 +25,6 @@ import type { ApplicantClient } from "./api";
 import type { RegistrationType } from "./registration-type";
 import { passwordApplicantClient } from "./password-flow";
 import { passkeysSupported } from "../../services/passkey.service";
-import { usePasskeyVisibility } from "../../components/PasskeySettings/usePasskeyVisibility";
 
 export function UnifiedEntry({
   client: supplied,
@@ -42,9 +41,7 @@ export function UnifiedEntry({
   const client = supplied ?? passwordApplicantClient();
   const [step, setStep] = useState<
     | "ID"
-    | "PASSWORD"
     | "REGISTER"
-    | "APPLICANT_PASSWORD"
     | "LEGACY_RECOVERY"
     | "CHANGE_PASSWORD"
   >("ID");
@@ -61,7 +58,6 @@ export function UnifiedEntry({
   const [forgot, setForgot] = useState(false);
   const [changeToken, setChangeToken] = useState("");
   const [passwordNotice, setPasswordNotice] = useState("");
-  const passkeyVisible = usePasskeyVisibility(identifier, step === "PASSWORD");
   const reset = () => {
     setStep("ID");
     setPassword("");
@@ -69,14 +65,19 @@ export function UnifiedEntry({
     setEmail("");
     setError("");
     setChangeToken("");
+    setPasswordNotice("");
     setVisible(false);
     setConfirmVisible(false);
   };
-  const next = async () => {
+  const next = async (register = false) => {
     if (inFlight.current || !client) return;
     setError("");
     if (!isValidIsraeliId(identifier)) {
       setError("תעודת הזהות אינה תקינה");
+      return;
+    }
+    if (step === "ID" && !register && !password) {
+      setError("יש להזין סיסמה");
       return;
     }
     if (step === "REGISTER" || step === "CHANGE_PASSWORD") {
@@ -112,6 +113,7 @@ export function UnifiedEntry({
     }
     inFlight.current = true;
     setBusy(true);
+    let identifying = false;
     try {
       if (step === "CHANGE_PASSWORD") {
         if (!client.changeTemporaryPassword) throw new Error();
@@ -123,21 +125,38 @@ export function UnifiedEntry({
         setChangeToken("");
         setPassword("");
         setConfirmation("");
-        setStep("APPLICANT_PASSWORD");
+        setStep("ID");
         setPasswordNotice(
           "הסיסמה עודכנה. היכנסו עם הסיסמה החדשה כדי להמשיך בטיוטה.",
         );
         return;
       }
       if (step === "ID") {
-        const result = await client.identify(identifier, true);
-        setStep(result.next);
-        return;
-      }
-      if (step === "PASSWORD") {
-        await login(identifier, password);
-        setPassword("");
-        return;
+        identifying = true;
+        const { next: destination } = await client.identify(identifier, true);
+        identifying = false;
+        if (destination === "LEGACY_RECOVERY") {
+          setPassword("");
+          setStep(destination);
+          return;
+        }
+        if (register) {
+          setPassword("");
+          setPasswordNotice("");
+          if (destination === "REGISTER") setStep(destination);
+          else setError("כבר קיימים פרטי כניסה. היכנסו עם הסיסמה או בחרו בשחזור סיסמה.");
+          return;
+        }
+        if (destination === "PASSWORD") {
+          await login(identifier, password);
+          setPassword("");
+          return;
+        }
+        if (destination !== "APPLICANT_PASSWORD") {
+          setPassword("");
+          setError("לא ניתן להיכנס עם הפרטים שהוזנו. בדקו אותם או בחרו בהרשמה חדשה.");
+          return;
+        }
       }
       if (step === "REGISTER") {
         if (!client.passwordSignup) throw new Error();
@@ -148,7 +167,7 @@ export function UnifiedEntry({
           passwordConfirmation: confirmation,
           registrationType: type,
         });
-      } else if (step === "APPLICANT_PASSWORD") {
+      } else if (step === "ID") {
         if (!client.passwordLogin) throw new Error();
         const result = await client.passwordLogin({ identifier, password });
         if ("passwordChangeRequired" in result) {
@@ -174,12 +193,14 @@ export function UnifiedEntry({
             ? "לא ניתן לפתוח בקשה נוספת. נסו להיכנס מחדש או פנו למנהל הסניף."
             : e instanceof RegistrationError && e.status === 400
               ? "בדקו את הפרטים ואת דרישות הסיסמה ונסו שוב."
-              : step === "ID"
+              : identifying
                 ? "לא ניתן לבדוק את תעודת הזהות כרגע. נסו שוב."
                 : "לא ניתן להמשיך עם הפרטים שהוזנו. בדקו אותם ונסו שוב.",
       );
-      setPassword("");
-      setConfirmation("");
+      if (!identifying || register) {
+        setPassword("");
+        setConfirmation("");
+      }
     } finally {
       setBusy(false);
       inFlight.current = false;
@@ -191,7 +212,7 @@ export function UnifiedEntry({
     setBusy(true);
     setError("");
     try {
-      await loginWithPasskey(step === "ID" ? undefined : identifier);
+      await loginWithPasskey();
     } catch (caught) {
       setError(
         caught instanceof DOMException && caught.name === "NotAllowedError"
@@ -246,7 +267,7 @@ export function UnifiedEntry({
               ? "יצירת פרטי כניסה"
               : step === "LEGACY_RECOVERY"
                 ? "המשך הרשמה קודמת"
-                : "הזנת סיסמה"}
+                : "בחירת סיסמה חדשה"}
         </Typography>
         <Stack gap={3}>
           {notice && <Alert severity="info">{notice}</Alert>}
@@ -272,6 +293,7 @@ export function UnifiedEntry({
             autoFocus={step === "ID"}
             fullWidth
             required
+            name="username"
             label="תעודת זהות"
             autoComplete="username"
             value={identifier}
@@ -292,9 +314,11 @@ export function UnifiedEntry({
                 </InputAdornment>
               ),
             }}
-            onChange={(e) =>
-              setIdentifier(e.target.value.replace(/\D/g, "").slice(0, 9))
-            }
+            onChange={(e) => {
+              setIdentifier(e.target.value.replace(/\D/g, "").slice(0, 9));
+              setPasswordNotice("");
+              setError("");
+            }}
             inputProps={{ inputMode: "numeric", maxLength: 9, dir: "ltr" }}
           />
           {step === "REGISTER" && (
@@ -325,27 +349,12 @@ export function UnifiedEntry({
               />
             </>
           )}
-          {step === "PASSWORD" && passkeyVisible && (
-            <Button
-              type="button"
-              variant="outlined"
-              startIcon={<FingerprintOutlinedIcon />}
-              disabled={busy}
-              onClick={() => void authenticateWithPasskey()}
-            >
-              כניסה ביומטרית
-            </Button>
-          )}
-          {[
-            "REGISTER",
-            "PASSWORD",
-            "APPLICANT_PASSWORD",
-            "CHANGE_PASSWORD",
-          ].includes(step) && (
+          {step !== "LEGACY_RECOVERY" && (
             <TextField
-              autoFocus={step !== "REGISTER"}
+              autoFocus={step === "CHANGE_PASSWORD"}
               fullWidth
               required
+              name="password"
               label="סיסמה"
               type={visible ? "text" : "password"}
               autoComplete={
@@ -371,7 +380,7 @@ export function UnifiedEntry({
               }
             />
           )}
-          {["PASSWORD", "APPLICANT_PASSWORD"].includes(step) && (
+          {step === "ID" && (
             <Button
               type="button"
               disabled={busy}
@@ -424,9 +433,18 @@ export function UnifiedEntry({
             >
               {busy
                 ? "ממשיך…"
-                : error && step === "ID"
-                  ? "ניסיון נוסף"
+                : step === "ID"
+                  ? "כניסה"
                   : "המשך"}
+            </Button>
+          )}
+          {step === "ID" && (
+            <Button
+              type="button"
+              disabled={busy || !client}
+              onClick={() => void next(true)}
+            >
+              הרשמה חדשה
             </Button>
           )}
         </Stack>

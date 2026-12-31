@@ -23,10 +23,11 @@ for (const failure of ["timeout", "network", "unavailable", "rate-limit"]) {
     });
     await page.goto("/password-demo.html");
     await page.getByLabel(/^תעודת זהות\s*\*?$/).fill("123456782");
+    await page.getByLabel(/^סיסמה\s*\*?$/).fill("Existing!2345");
     const started = Date.now();
-    await page.getByRole("button", { name: "המשך", exact: true }).click();
+    await page.getByRole("button", { name: "כניסה", exact: true }).click();
     const retry = page.getByRole("button", {
-      name: "ניסיון נוסף",
+      name: "כניסה",
       exact: true,
     });
     await expect(retry).toBeEnabled({ timeout: 9000 });
@@ -44,7 +45,7 @@ for (const failure of ["timeout", "network", "unavailable", "rate-limit"]) {
     expect(attempts).toBe(1);
     await retry.click();
     await expect(
-      page.getByRole("heading", { name: "הזנת סיסמה" }),
+      page.getByRole("heading", { name: /סיסמה/ }),
     ).toBeVisible();
     expect(attempts).toBe(2);
   });
