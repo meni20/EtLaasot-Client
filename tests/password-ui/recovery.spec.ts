@@ -49,7 +49,6 @@ for (const kind of ["PASSWORD", "APPLICANT_PASSWORD"] as const)
     const calls = await api(page, { kind });
     await page.goto("/password-demo.html");
     await page.getByLabel(/^תעודת זהות/).fill("123456782");
-    await page.getByRole("button", { name: "המשך", exact: true }).click();
     await page
       .getByRole("button", { name: "שכחתי סיסמה", exact: true })
       .click();

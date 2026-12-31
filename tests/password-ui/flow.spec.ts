@@ -143,12 +143,12 @@ async function mock(
   };
 }
 
-async function enterId(page: Page) {
+async function register(page: Page) {
   await page.getByLabel(/^תעודת\ זהות\s*\*?$/).fill("123456782");
-  await page.getByRole("button", { name: "המשך", exact: true }).click();
+  await page.getByRole("button", { name: "הרשמה חדשה", exact: true }).click();
 }
 async function signup(page: Page, type = "TRAINEE") {
-  await enterId(page);
+  await register(page);
   if (type === "VOLUNTEER") {
     await page.getByLabel("אני נרשם כ...").click();
     await page.getByRole("option", { name: "מתנדב", exact: true }).click();
@@ -213,9 +213,9 @@ for (const type of ["TRAINEE", "VOLUNTEER"] as const)
       type,
     });
     await page.goto("/password-demo.html");
-    await enterId(page);
+    await page.getByLabel(/^תעודת זהות/).fill("123456782");
     await page.getByLabel(/^סיסמה\s*\*?$/).fill("Temporary!123");
-    await page.getByRole("button", { name: "המשך", exact: true }).click();
+    await page.getByRole("button", { name: "כניסה", exact: true }).click();
     await expect(page.getByLabel(/^אימות סיסמה/)).toBeVisible();
     expect(state.calls.some((c) => c.path.endsWith("/me"))).toBe(false);
     await page.getByLabel(/^סיסמה\s*\*?$/).fill("Permanent!456");
@@ -228,7 +228,7 @@ for (const type of ["TRAINEE", "VOLUNTEER"] as const)
     ).toBeVisible();
     expect(state.calls.some((c) => c.path.endsWith("/me"))).toBe(false);
     await page.getByLabel(/^סיסמה\s*\*?$/).fill("Permanent!456");
-    await page.getByRole("button", { name: "המשך", exact: true }).click();
+    await page.getByRole("button", { name: "כניסה", exact: true }).click();
     if(type==='TRAINEE') await personal(page);
     await expect(page.getByLabel(/^שם\ פרטי/)).toBeVisible();
     expect(state.calls.every((c) => !c.authorization)).toBe(true);
@@ -264,7 +264,7 @@ test("signup validates confirmation without sending credentials and toggles visi
 }) => {
   const state = await mock(page);
   await page.goto("/password-demo.html");
-  await enterId(page);
+  await register(page);
   await page.getByLabel(/^כתובת\ אימייל\s*\*?$/).fill("family@example.com");
   await page.getByLabel(/^סיסמה\s*\*?$/).fill("Chosen!2345");
   await page.getByLabel(/^אימות\ סיסמה\s*\*?$/).fill("different");
@@ -296,9 +296,9 @@ for (const status of [
   test(`returning applicant status ${status}`, async ({ page }) => {
     const state = await mock(page, { known: "applicant", status });
     await page.goto("/password-demo.html");
-    await enterId(page);
+    await page.getByLabel(/^תעודת זהות/).fill("123456782");
     await page.getByLabel(/^סיסמה\s*\*?$/).fill("Chosen!2345");
-    await page.getByRole("button", { name: "המשך", exact: true }).click();
+    await page.getByRole("button", { name: "כניסה", exact: true }).click();
     if (status === "DRAFT")
       await expect(
         page.getByRole("heading", { name: "הרשמת חניך", exact: true }),
@@ -331,9 +331,9 @@ test("incorrect applicant password stays outside the workspace", async ({
 }) => {
   await mock(page, { known: "applicant", failLogin: true });
   await page.goto("/password-demo.html");
-  await enterId(page);
+  await page.getByLabel(/^תעודת זהות/).fill("123456782");
   await page.getByLabel(/^סיסמה\s*\*?$/).fill("Wrong!2345");
-  await page.getByRole("button", { name: "המשך", exact: true }).click();
+  await page.getByRole("button", { name: "כניסה", exact: true }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "לא ניתן להמשיך" }),
   ).toBeVisible();
@@ -356,58 +356,42 @@ test("existing account preserves regular password-change navigation", async ({
 }) => {
   const state = await mock(page, { known: "account" });
   await page.goto("/password-demo.html");
-  await enterId(page);
+  await page.getByLabel(/^תעודת זהות/).fill("123456782");
   await page.getByLabel(/^סיסמה\s*\*?$/).fill("Existing!2345");
-  await page.getByRole("button", { name: "המשך", exact: true }).click();
+  await page.getByRole("button", { name: "כניסה", exact: true }).click();
   await expect(page.getByRole("heading", { name: /סיסמה/ })).toBeVisible();
   expect(state.calls.some((c) => c.path.includes("/password/login"))).toBe(
     false,
   );
 });
-test("existing account keeps password and offers passkey after national ID", async ({
-  page,
-}) => {
-  await mock(page, { known: "account" });
-  await page.addInitScript(()=>localStorage.setItem('passkey-login-hints',JSON.stringify(['trusted-browser-hint'])));
-  await page.route('**/auth/passkeys/visibility',route=>route.fulfill({json:{available:true}}));
+test("login starts with stacked autofill fields and direct passkey access", async ({ page }) => {
+  const state = await mock(page, { known: "account" });
   await page.goto("/password-demo.html");
-  await enterId(page);
-  await expect(page.getByRole("button", { name: "כניסה ביומטרית" })).toBeVisible();
+  const id = page.getByLabel(/^תעודת זהות/);
+  const password = page.getByLabel(/^סיסמה\s*\*?$/);
+  await expect(id).toHaveAttribute("autocomplete", "username");
+  await expect(password).toHaveAttribute("autocomplete", "current-password");
+  expect((await password.boundingBox())!.y).toBeGreaterThan((await id.boundingBox())!.y);
+  await expect(page.getByRole("button", {name:"כניסה", exact:true})).toHaveCount(1);
+  const passkey = page.getByRole("button", {name:"כניסה עם מפתח גישה"});
+  await passkey.click();
+  expect(state.calls.some(c => c.path === "/auth/identify")).toBe(false);
+});
+
+test("unsupported devices keep password login", async ({page}) => {
+  await mock(page);
+  await page.addInitScript(() => Object.defineProperty(window,"PublicKeyCredential",{value:undefined}));
+  await page.goto("/password-demo.html");
+  await expect(page.getByRole("button",{name:"כניסה עם מפתח גישה"})).toHaveCount(0);
   await expect(page.getByLabel(/^סיסמה\s*\*?$/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "המשך", exact: true })).toBeVisible();
 });
-for(const enabled of [false,true])test(`passkey visibility follows active credentials ${enabled}`,async({page})=>{
-  await mock(page,{known:'account'});
-  await page.addInitScript(()=>localStorage.setItem('passkey-login-hints',JSON.stringify(['trusted-browser-hint'])));
-  await page.route('**/auth/passkeys/visibility',route=>route.fulfill({json:{available:enabled}}));
-  await page.goto('/password-demo.html');await enterId(page);
-  await expect(page.getByLabel(/^סיסמה\s*\*?$/)).toBeVisible();
-  if(enabled)await expect(page.getByRole('button',{name:'כניסה ביומטרית'})).toBeVisible();
-  else await expect(page.getByRole('button',{name:'כניסה ביומטרית'})).toHaveCount(0);
-});
-test('new browsers offer discoverable sign-in before ID and hide ID-bound passkeys without hints',async({page})=>{
-  await mock(page,{known:'account'});
-  await page.goto('/password-demo.html');
-  const discoverable = page.getByRole('button', {name:'כניסה עם מפתח גישה'});
-  await expect(discoverable).toBeVisible();
-  await enterId(page);
-  await expect(discoverable).toHaveCount(0);
-  await expect(page.getByRole('button',{name:'כניסה ביומטרית'})).toHaveCount(0);
-  await page.addInitScript(()=>{
-    localStorage.setItem('passkey-login-hints',JSON.stringify(['hint']));
-    Object.defineProperty(window,'PublicKeyCredential',{value:undefined});
-  });
-  await page.reload();
-  await expect(discoverable).toHaveCount(0);
-  await enterId(page);
-  await expect(page.getByRole('button',{name:'כניסה ביומטרית'})).toHaveCount(0);
-});
+
 test("legacy recovery is available explicitly and cannot start a new code-based registration", async ({
   page,
 }) => {
   await mock(page, { known: "legacy" });
   await page.goto("/password-demo.html");
-  await enterId(page);
+  await register(page);
   await page
     .getByRole("link", { name: "המשך עם קוד הרשמה קודם", exact: true })
     .click();
@@ -420,7 +404,7 @@ test("320px RTL entry has no overflow and no branch at entry", async ({
   await mock(page);
   await page.setViewportSize({ width: 320, height: 780 });
   await page.goto("/password-demo.html");
-  await enterId(page);
+  await register(page);
   await expect(page.getByLabel(/^סניף\s*\*?$/)).toHaveCount(0);
   expect(
     await page.evaluate(
@@ -436,9 +420,9 @@ test("320px RTL entry has no overflow and no branch at entry", async ({
 test("returning draft resumes its last saved step", async ({ page }) => {
   await mock(page, { known: "applicant", status: "DRAFT", step: 3 });
   await page.goto("/password-demo.html");
-  await enterId(page);
+  await page.getByLabel(/^תעודת זהות/).fill("123456782");
   await page.getByLabel(/^סיסמה\s*\*?$/).fill("Chosen!2345");
-  await page.getByRole("button", { name: "המשך", exact: true }).click();
+  await page.getByRole("button", { name: "כניסה", exact: true }).click();
   await personal(page);
   await expect(page.getByText("שלב 3 מתוך 5", { exact: true })).toBeVisible();
 });
@@ -484,7 +468,7 @@ test("login ID edit icon stays left and unlocks the ID on mobile RTL", async ({
   await expect(
     page.getByText("יש לי בקשה ישנה עם קוד שחזור", { exact: true }),
   ).toHaveCount(0);
-  await enterId(page);
+  await register(page);
   const field = page.getByLabel(/^תעודת זהות/);
   await expect(field).toHaveAttribute("readonly", "");
   const edit = page.getByRole("button", {
@@ -564,7 +548,7 @@ test("approval-revoked pending session returns to regular login without expiry e
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
  await expect(page.getByRole('heading',{name:'כניסה והרשמה'})).toBeVisible();
  await expect(page.getByText(/הגישה פגה/)).toHaveCount(0);
- await enterId(page);await expect(page.getByRole('heading',{name:'הזנת סיסמה'})).toBeVisible();
+ await expect(page.getByLabel(/^סיסמה\s*\*?$/)).toBeVisible();
 });
 
 
