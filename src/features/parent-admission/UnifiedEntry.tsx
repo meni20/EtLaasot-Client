@@ -5,6 +5,7 @@ import {
   Alert,
   Box,
   Button,
+  Divider,
   IconButton,
   InputAdornment,
   MenuItem,
@@ -25,6 +26,36 @@ import type { ApplicantClient } from "./api";
 import type { RegistrationType } from "./registration-type";
 import { passwordApplicantClient } from "./password-flow";
 import { passkeysSupported } from "../../services/passkey.service";
+
+const loginField = {
+  "& .MuiInputLabel-root": {
+    position: "static",
+    transform: "none",
+    maxWidth: "100%",
+    fontSize: 16,
+    fontWeight: 400,
+    mb: 0.75,
+    color: "var(--color-text-secondary)",
+  },
+  "& .MuiOutlinedInput-root": {
+    borderRadius: "999px",
+    minHeight: 52,
+    px: 2.5,
+    "& fieldset": { top: 0, borderColor: "var(--color-border)" },
+    "& legend": { display: "none" },
+    "&.Mui-focused fieldset": { borderColor: "var(--color-primary)" },
+  },
+  "& input": { py: 1.5, px: 0, textAlign: "right", fontSize: 18 },
+  "& input::placeholder": { opacity: 0.55 },
+};
+
+const loginButton = {
+  minHeight: 60,
+  borderRadius: "var(--radius-md, 14px)",
+  fontSize: 19,
+  fontWeight: 500,
+  boxShadow: "none",
+};
 
 export function UnifiedEntry({
   client: supplied,
@@ -249,6 +280,13 @@ export function UnifiedEntry({
       <Box
         component="form"
         className={styles.card}
+        sx={step === "ID" ? {
+          width: "100% !important",
+          boxSizing: "border-box",
+          padding: "32px clamp(20px, 6vw, 32px) 24px",
+          gap: 2,
+          boxShadow: "none",
+        } : undefined}
         onSubmit={(e) => {
           e.preventDefault();
           void next();
@@ -260,7 +298,9 @@ export function UnifiedEntry({
           alt="עת לעשות"
           className={styles.logo}
         />
-        <Typography component="h1" className={styles.subtitle}>
+        <Typography component="h1" className={styles.subtitle}
+          sx={step === "ID" ? { fontSize: 26, fontWeight: 800, color: "text.primary", mb: 0 } : undefined}
+        >
           {step === "ID"
             ? "כניסה והרשמה"
             : step === "REGISTER"
@@ -269,7 +309,12 @@ export function UnifiedEntry({
                 ? "המשך הרשמה קודמת"
                 : "בחירת סיסמה חדשה"}
         </Typography>
-        <Stack gap={3}>
+        {step === "ID" && (
+          <Typography align="center" color="text.secondary" sx={{ fontSize: 17, mb: 0.5 }}>
+            ברוכים הבאים
+          </Typography>
+        )}
+        <Stack gap={step === "ID" ? 2.25 : 3}>
           {notice && <Alert severity="info">{notice}</Alert>}
           {passwordNotice && <Alert severity="info">{passwordNotice}</Alert>}
           {error && (
@@ -283,6 +328,9 @@ export function UnifiedEntry({
             fullWidth
             required
             name="username"
+            sx={step === "ID" ? loginField : undefined}
+            placeholder={step === "ID" ? "הזנת תעודת זהות" : undefined}
+            InputLabelProps={{ shrink: step === "ID" ? true : undefined }}
             label="תעודת זהות"
             autoComplete="username"
             value={identifier}
@@ -344,6 +392,9 @@ export function UnifiedEntry({
               fullWidth
               required
               name="password"
+              sx={step === "ID" ? loginField : undefined}
+              placeholder={step === "ID" ? "הזנת סיסמה" : undefined}
+              InputLabelProps={{ shrink: step === "ID" ? true : undefined }}
               label="סיסמה"
               type={visible ? "text" : "password"}
               autoComplete={
@@ -373,6 +424,15 @@ export function UnifiedEntry({
             <Button
               type="button"
               disabled={busy}
+              sx={{
+                alignSelf: "flex-end",
+                fontSize: 15,
+                fontWeight: 400,
+                p: 0,
+                minHeight: 32,
+                mt: -0.75,
+                "&:hover": { textDecoration: "underline", background: "transparent" },
+              }}
               onClick={() => {
                 setPassword("");
                 setForgot(true);
@@ -417,6 +477,7 @@ export function UnifiedEntry({
           ) : (
             <Button
               type="submit"
+              sx={step === "ID" ? loginButton : undefined}
               variant="contained"
               disabled={busy || !client}
             >
@@ -428,24 +489,33 @@ export function UnifiedEntry({
             </Button>
           )}
           {step === "ID" && passkeysSupported() && (
-            <Button
-              type="button"
-              variant="outlined"
-              startIcon={<FingerprintOutlinedIcon />}
-              disabled={busy}
-              onClick={() => void authenticateWithPasskey()}
-            >
-              כניסה עם מפתח גישה
-            </Button>
+            <>
+              <Divider sx={{ color: "text.secondary", my: 0.5 }}>או</Divider>
+              <Button
+                type="button"
+                variant="outlined"
+                startIcon={<FingerprintOutlinedIcon />}
+                sx={loginButton}
+                disabled={busy}
+                onClick={() => void authenticateWithPasskey()}
+              >
+                כניסה עם מפתח גישה
+              </Button>
+            </>
           )}
           {step === "ID" && (
-            <Button
-              type="button"
-              disabled={busy || !client}
-              onClick={() => void next(true)}
-            >
-              הרשמה חדשה
-            </Button>
+            <>
+              <Divider sx={{ my: 0.5 }} />
+              <Typography align="center" sx={{ fontSize: 17 }}>עדיין אין לך חשבון?</Typography>
+              <Button
+                type="button"
+                sx={{ fontSize: 19, fontWeight: 500, mt: -1 }}
+                disabled={busy || !client}
+                onClick={() => void next(true)}
+              >
+                הרשמה חדשה
+              </Button>
+            </>
           )}
         </Stack>
       </Box>
